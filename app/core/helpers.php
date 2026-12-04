@@ -90,9 +90,46 @@ function excerpt(?string $s, int $len = 80): string
     return mb_strlen($s) > $len ? mb_substr($s, 0, $len - 1) . '…' : $s;
 }
 
+/* Cloudflare edge networks (https://www.cloudflare.com/ips/). The site runs behind Cloudflare. */
+const CLOUDFLARE_NETS = [
+    '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18', '108.162.192.0/18',
+    '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17', '162.158.0.0/15', '104.16.0.0/13',
+    '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+    '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32', '2a06:98c0::/29', '2c0f:f248::/32',
+];
+
+function ip_in_net(string $ip, string $cidr): bool
+{
+    [$net, $bits] = explode('/', $cidr) + [1 => '128'];
+    $a = @inet_pton($ip);
+    $b = @inet_pton($net);
+    if ($a === false || $b === false || strlen($a) !== strlen($b)) return false;
+    $bytes = intdiv((int) $bits, 8);
+    $rest = (int) $bits % 8;
+    if (strncmp($a, $b, $bytes) !== 0) return false;
+    if ($rest === 0) return true;
+    $mask = chr((0xFF << (8 - $rest)) & 0xFF);
+    return ($a[$bytes] & $mask) === ($b[$bytes] & $mask);
+}
+
+/*
+ * Visitor's address (used for rate limits and the log of logins and requests).
+ * Behind Cloudflare REMOTE_ADDR is Cloudflare's server; the visitor is in CF-Connecting-IP.
+ * That header is trusted only when the request really comes from Cloudflare, so it cannot be faked.
+ */
 function client_ip(): string
 {
-    return substr((string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'), 0, 64);
+    $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
+    $cf = (string) ($_SERVER['HTTP_CF_CONNECTING_IP'] ?? '');
+    if ($cf !== '' && filter_var($cf, FILTER_VALIDATE_IP)) {
+        foreach (CLOUDFLARE_NETS as $net) {
+            if (ip_in_net($ip, $net)) {
+                $ip = $cf;
+                break;
+            }
+        }
+    }
+    return substr($ip, 0, 64);
 }
 
 function json_out(array $data, int $code = 200): never

@@ -1,15 +1,16 @@
 ---
 # cPanel → Git™ Version Control → Manage → Pull or Deploy → "Deploy HEAD Commit"
-# copies the site from the cloned repository to DEPLOYPATH.
+# copies the site from the cloned repository (repositories/alomaster.com) into the main domain folder.
 #
-# DEPLOYPATH — the folder of the (sub)domain. Recommended: set the domain's document root
-# to DEPLOYPATH/public. If it can only be DEPLOYPATH itself (e.g. public_html of the main domain),
-# that works too: the .htaccess there sends every request into public/.
-#
-# Files that exist only on the server are never touched by the copy:
-# config/config.php, storage/ (database, lock), public/uploads/ (pictures from the admin).
+# - config/config.php, storage/ and public/uploads/ exist only on the server: the copy never touches them.
+# - Other files already in public_html (old pages, wp-content/uploads pictures) stay where they are;
+#   the .htaccess sends visitors to public/ and still serves the old pictures.
+# - The PHP version block that cPanel (MultiPHP Manager) writes into public_html/.htaccess is kept.
+# - The first deploy saves the previous .htaccess as .htaccess.before-alomaster (rename it back to undo).
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/alomaster/yeni.alomaster.com/
-    - /bin/mkdir -p $DEPLOYPATH
-    - /bin/cp -R .htaccess app config database public storage views $DEPLOYPATH
+    - export DEPLOYPATH=/home/alomaster/public_html
+    - /bin/cp -R app config database public storage views "$DEPLOYPATH/"
+    - if [ -f "$DEPLOYPATH/.htaccess" ] && [ ! -f "$DEPLOYPATH/.htaccess.before-alomaster" ]; then /bin/cp "$DEPLOYPATH/.htaccess" "$DEPLOYPATH/.htaccess.before-alomaster"; fi
+    - /bin/sed -n '/^# php -- BEGIN cPanel-generated handler/,/^# php -- END cPanel-generated handler/p' "$DEPLOYPATH/.htaccess" > "$HOME/.alomaster-htaccess" 2>/dev/null; /bin/cat .htaccess >> "$HOME/.alomaster-htaccess"
+    - /bin/mv -f "$HOME/.alomaster-htaccess" "$DEPLOYPATH/.htaccess"

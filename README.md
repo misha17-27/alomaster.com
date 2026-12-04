@@ -35,7 +35,7 @@ database/            schema.php (таблицы), seed.php + seed/*.json (нач
 storage/             SQLite-база, installed.lock (не в git)
 docs/                ТЗ (ALOMaster.docx) и HTML-прототипы трёх дизайнов (выбрана версия 1)
 .htaccess            запасной вариант, если домен смотрит не в public/, а в корень проекта
-.cpanel.yml          деплой из cPanel → Git Version Control
+.cpanel.yml          выкладка из cPanel → Git Version Control в public_html
 ```
 
 ## Адреса страниц
@@ -88,20 +88,25 @@ docs/                ТЗ (ALOMaster.docx) и HTML-прототипы трёх �
   - Обычная форма возвращает посетителя на ту же страницу с `?sorgu=ok`.
   - Ограничение: 5 заявок за 10 минут с одного IP.
 
-## Установка на хостинг (cPanel)
+## Установка на хостинг (cPanel, основной домен)
 
-Требования: PHP 8.1+, расширения `pdo_mysql`, `mbstring`, `fileinfo`; MySQL/MariaDB.
+Требования: PHP 8.1+, расширения `pdo_mysql`, `mbstring`, `fileinfo`; MySQL/MariaDB. Сайт работает через Cloudflare: настоящий IP посетителя берётся из `CF-Connecting-IP`, но только для запросов, которые реально пришли с серверов Cloudflare.
 
-1. **Код.** cPanel → *Git™ Version Control* → *Create*: Clone URL `https://github.com/misha17-27/alomaster.com.git`, путь `repositories/alomaster.com`.
-2. **Куда выкладывать.** В `.cpanel.yml` строка `DEPLOYPATH` — папка сайта (сейчас `/home/alomaster/yeni.alomaster.com/`, для проверки на поддомене). Document root домена лучше направить в `DEPLOYPATH/public`. Если это нельзя (основной домен в `public_html`), выкладывайте прямо в `public_html`: корневой `.htaccess` сам отправит все запросы в `public/`.
-3. **Выкладка.** *Manage* → *Pull or Deploy* → *Update from Remote* → *Deploy HEAD Commit*. Так же обновляется сайт после каждого изменения на GitHub.
-4. **База.** cPanel → *MySQL Databases*: создать базу (`utf8mb4`) и пользователя с правами на неё.
-5. **Настройки** (один раз, на сервере): в `DEPLOYPATH/config/` скопировать `config.sample.php` → `config.php`, вписать доступы к базе и `site_url` (например `https://alomaster.com`, нужен для `canonical`, `hreflang`, `sitemap.xml`).
-6. **Установка.** Открыть `https://сайт/install`: создадутся таблицы, тексты, услуги, слайды, партнёры и первый администратор. После этого установщик блокируется (`storage/installed.lock`).
-7. Папки `storage/` и `public/uploads/` должны быть доступны PHP на запись.
+1. **PHP.** cPanel → *MultiPHP Manager*: для alomaster.com выбрать PHP 8.1 или новее.
+2. **Код.** cPanel → *Git™ Version Control* → *Create*: Clone URL `https://github.com/misha17-27/alomaster.com.git`, Repository Path `repositories/alomaster.com` (не `public_html`: cPanel клонирует только в пустую папку).
+3. **Выкладка.** *Manage* → *Pull or Deploy* → *Deploy HEAD Commit*. `.cpanel.yml` копирует сайт в `/home/alomaster/public_html`:
+   - `config/config.php`, `storage/` и `public/uploads/` на сервере не трогаются (их нет в git);
+   - остальные файлы в `public_html` (старые страницы, картинки `wp-content/uploads`) остаются; корневой `.htaccess` отправляет всё в `public/`, а старые картинки продолжает отдавать;
+   - строка версии PHP, которую cPanel пишет в `.htaccess`, сохраняется;
+   - прежний `.htaccess` при первой выкладке сохраняется как `.htaccess.before-alomaster` (откат — переименовать обратно).
+4. **База.** cPanel → *MySQL® Databases*: создать базу и пользователя, дать ему *ALL PRIVILEGES* на базу.
+5. **Настройки** (один раз): *File Manager* → `public_html/config/` → скопировать `config.sample.php` в `config.php` и вписать имя базы, пользователя и пароль (с префиксом аккаунта, например `alomaster_site`). `site_url` уже `https://alomaster.com`, `debug` — `false`.
+6. **Установка.** Открыть `https://alomaster.com/install`: создадутся таблицы, тексты, услуги, слайды, партнёры и первый администратор. Установщик после этого блокируется (`storage/installed.lock`).
+7. **Обновления:** изменения на GitHub → *Update from Remote* → *Deploy HEAD Commit*.
 
-Деплой никогда не трогает `config/config.php`, `storage/` и `public/uploads/`: их нет в git.
 При обновлении кода новые тексты и настройки сами добавляются в базу, когда администратор открывает админку. Существующие тексты не меняются.
+
+Если когда-нибудь document root домена можно будет направить прямо в `public/`, корневой `.htaccess` не понадобится.
 
 **nginx** (вместо `.htaccess`): `root …/public;`, `location / { try_files $uri $uri/ /index.php?$query_string; }`, обработка `*.php` через PHP-FPM, и запрет выполнения PHP в `/uploads/`.
 
@@ -117,5 +122,6 @@ php -S 127.0.0.1:8090 -t public public/index.php
 
 ## Важно
 
-- Картинки слайдера, логотипа, партнёров и блока «О нас» пока ссылаются на `alomaster.com/wp-content/uploads/…`. Перед отключением WordPress их нужно перезалить через админку: Слайдер / Партнёры / Настройки → Логотип и SEO.
+- Картинки слайдера, логотипа, партнёров и блока «О нас» пока берутся из старой папки `public_html/wp-content/uploads/…`. Её нельзя удалять, пока эти картинки не перезалиты через админку: Слайдер / Партнёры / Настройки (логотип, фото «О нас»).
+- Старые HTML-прототипы в `public_html` (`index.html`, `versiya-*.html`, `i18n.js`) после выкладки не открываются, их можно удалить.
 - Старые адреса страниц WordPress не перенаправляются на новые. Если у старого сайта были проиндексированные страницы, для них стоит добавить 301-редиректы (в `app/site/router.php` или `.htaccess`).

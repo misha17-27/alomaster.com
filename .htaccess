@@ -9,6 +9,10 @@ DirectorySlash Off
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
+  # pictures left from the old WordPress site (the new site still shows some of them until they are re-uploaded in the admin)
+  RewriteCond %{REQUEST_FILENAME} -f
+  RewriteRule ^wp-content/uploads/.+\.(jpe?g|png|gif|webp|ico)$ - [NC,L]
+  # everything else is the new site
   RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 

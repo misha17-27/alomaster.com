@@ -1,11 +1,11 @@
 # local configuration and data
-/config.php
+/config/config.php
 /storage/*
 !/storage/.htaccess
 !/storage/.gitkeep
-/uploads/*
-!/uploads/.htaccess
-!/uploads/.gitkeep
+/public/uploads/*
+!/public/uploads/.htaccess
+!/public/uploads/.gitkeep
 
 # tooling
 /.claude/

@@ -1,12 +1,19 @@
 <?php
+/*
+ * Loads the configuration and the core functions. Every entry point starts here:
+ * public/index.php (site, API, installer) and public/admin/index.php (admin panel).
+ */
 declare(strict_types=1);
 
-define('ROOT', dirname(__DIR__));
+define('ROOT', dirname(__DIR__));          // project folder
+define('APP_DIR', __DIR__);                // PHP code
+define('PUBLIC_DIR', ROOT . '/public');    // the only folder visitors can open
+define('VIEWS_DIR', ROOT . '/views');      // page templates
 
-$cfgFile = ROOT . '/config.php';
+$cfgFile = ROOT . '/config/config.php';
 if (!is_file($cfgFile)) {
     http_response_code(500);
-    exit('config.php tapılmadı. config.sample.php faylını config.php adı ilə kopyalayıb doldurun.');
+    exit('config/config.php tapılmadı. config/config.sample.php faylını config.php adı ilə kopyalayıb doldurun.');
 }
 $GLOBALS['CONFIG'] = require $cfgFile;
 
@@ -25,8 +32,9 @@ error_reporting(E_ALL);
 ini_set('display_errors', config('debug') ? '1' : '0');
 mb_internal_encoding('UTF-8');
 
-require __DIR__ . '/db.php';
-require __DIR__ . '/schema.php';
-require __DIR__ . '/helpers.php';
-require __DIR__ . '/i18n.php';
-require __DIR__ . '/auth.php';
+require APP_DIR . '/core/db.php';
+require ROOT . '/database/schema.php';
+require APP_DIR . '/core/icons.php';
+require APP_DIR . '/core/helpers.php';
+require APP_DIR . '/core/i18n.php';
+require APP_DIR . '/core/auth.php';

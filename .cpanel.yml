@@ -1,0 +1,15 @@
+---
+# cPanel → Git™ Version Control → Manage → Pull or Deploy → "Deploy HEAD Commit"
+# copies the site from the cloned repository to DEPLOYPATH.
+#
+# DEPLOYPATH — the folder of the (sub)domain. Recommended: set the domain's document root
+# to DEPLOYPATH/public. If it can only be DEPLOYPATH itself (e.g. public_html of the main domain),
+# that works too: the .htaccess there sends every request into public/.
+#
+# Files that exist only on the server are never touched by the copy:
+# config/config.php, storage/ (database, lock), public/uploads/ (pictures from the admin).
+deployment:
+  tasks:
+    - export DEPLOYPATH=/home/alomaster/yeni.alomaster.com/
+    - /bin/mkdir -p $DEPLOYPATH
+    - /bin/cp -R .htaccess app config database public storage views $DEPLOYPATH

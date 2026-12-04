@@ -1,14 +1,18 @@
 # ALOMaster.com
+# Best setup: point the domain's document root at the public/ folder.
+# If the hosting does not allow that (e.g. the main domain in cPanel is fixed to public_html),
+# upload the whole project there: this file then sends every request into public/,
+# so app/, config/, database/, storage/ and views/ can never be opened from the browser.
+
 Options -Indexes
-AddDefaultCharset UTF-8
+DirectorySlash Off
 
 <IfModule mod_rewrite.c>
   RewriteEngine On
-  # internal folders and files are never served directly
-  RewriteRule ^(app|storage)(/|$) - [F,L]
-  RewriteRule ^(config\.php|config\.sample\.php|README\.md|\.git.*|.*\.docx)$ - [F,L]
+  RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
 
-<FilesMatch "^(config\.php|config\.sample\.php)$">
+# without mod_rewrite nothing here may be served
+<IfModule !mod_rewrite.c>
   Require all denied
-</FilesMatch>
+</IfModule>

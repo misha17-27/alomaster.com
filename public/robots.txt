@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /api/
+Disallow: /install
+
+Sitemap: https://alomaster.com/sitemap.xml

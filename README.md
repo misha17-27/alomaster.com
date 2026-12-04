@@ -3,16 +3,61 @@
 Новая версия сайта [alomaster.com](https://alomaster.com) (раньше был на WordPress).
 Три языка: **az / en / ru**. Чистый PHP 8.1+, без фреймворков и Composer. MySQL/MariaDB на хостинге, SQLite для локальной проверки.
 
-## Что уже есть
+## Структура проекта
 
-| Часть | Где | Статус |
-|---|---|---|
-| 3 дизайн-версии главной (HTML-прототипы, AZ/EN/RU) | `dizayn/` | готово, ждёт выбора |
-| Админ-панель | `admin/` | готово |
-| API отслеживания и запроса цены | `api/` | готово |
-| Публичные PHP-страницы сайта | — | после выбора дизайна |
+```
+public/              ← единственная папка, открытая из браузера (document root)
+  index.php            единая точка входа: все страницы, sitemap.xml, api/…, install
+  .htaccess            всё, что не файл, → index.php
+  admin/index.php      вход в админку (код — в app/admin/)
+  admin/assets/        admin.css, admin.js
+  assets/css, js/      оформление и скрипты сайта
+  uploads/             картинки, загруженные в админке (не в git, PHP тут не выполняется)
+  robots.txt
 
-### Админ-панель (`/admin/`)
+app/                 ← PHP-код (закрыт для браузера)
+  bootstrap.php        константы путей, настройки, подключение ядра
+  core/                db, helpers, i18n (языки), auth, icons
+  site/router.php      адреса страниц, языки, 301-редиректы со старых адресов
+  site/helpers.php     ссылки, данные для шаблонов, render_page() / block()
+  admin/               админ-панель: index.php, lib.php, crud.php, sections/, lang/az.php
+  api/                 track.php, price-request.php
+  install.php          установщик
+
+views/               ← HTML-шаблоны
+  layout.php           <head>, шапка, подвал, окно запроса цены
+  pages/               home, about, services, tracking, partners, price, contact, 404
+  blocks/              общие блоки: page-hero, track-box, track-form, about, services-grid, partners-marquee, cta, how, price-form…
+  sitemap.php          sitemap.xml
+
+config/              config.sample.php → config.php (не в git)
+database/            schema.php (таблицы), seed.php + seed/*.json (начальные тексты, услуги, слайды)
+storage/             SQLite-база, installed.lock (не в git)
+docs/                ТЗ (ALOMaster.docx) и HTML-прототипы трёх дизайнов (выбрана версия 1)
+.htaccess            запасной вариант, если домен смотрит не в public/, а в корень проекта
+.cpanel.yml          деплой из cPanel → Git Version Control
+```
+
+## Адреса страниц
+
+| Страница | az | en / ru | Шаблон |
+|---|---|---|---|
+| Главная: слайдер, поиск по коду, о нас, услуги, партнёры | `/` | `/en/`, `/ru/` | `views/pages/home.php` |
+| О нас | `/haqqimizda` | `/en/haqqimizda` | `about.php` |
+| Услуги (все с описанием, меню слева / чипсы на телефоне) | `/xidmetler` | `/en/xidmetler` | `services.php` |
+| Отслеживание заказа | `/izleme?kod=ALM-123456` | `/en/izleme?kod=…` | `tracking.php` |
+| Партнёры | `/emekdaslar` | `/en/emekdaslar` | `partners.php` |
+| Запрос цены | `/qiymet-sorgusu` | `/en/qiymet-sorgusu` | `price.php` |
+| Контакты (+ карта, если задана в настройках) | `/elaqe` | `/en/elaqe` | `contact.php` |
+| Несуществующий адрес | — | — | `404.php` |
+
+- Язык определяется адресом. Для поисковиков есть `hreflang`, `canonical` и `/sitemap.xml` со всеми тремя языками.
+- Старые адреса (`xidmetler.php`, `?lang=en`, `index.php`, `/az/…`) отправляются на новые с кодом 301.
+- Список страниц и меню: `SITE_ROUTES` и `SITE_NAV` в `app/site/helpers.php`. Новая страница = строка в `SITE_ROUTES` + файл в `views/pages/`.
+- Форма запроса цены открывается окном на любой странице и отправляется без перезагрузки. Без JavaScript она тоже работает (обычная отправка формы).
+- Адаптивность: от 320 px (телефон) до широких экранов. Меню сворачивается в «бургер» на экранах уже 1200 px.
+
+## Админ-панель (`/admin/`)
 
 - **Вход**: e-mail + пароль, защита от перебора (5 попыток за 15 минут), по желанию Cloudflare Turnstile.
 - **Панель**: заказы в работе, выдано за месяц, новые запросы, клиенты, последние заказы и запросы.
@@ -23,10 +68,11 @@
   - внутренняя заметка, которую клиент не видит.
 - **Клиенты**: база формируется сама. Все ремонты одного клиента собираются в одной карточке по номеру телефона. Есть поиск, сумма по клиенту и объединение дублей.
 - **Запросы цены**: заявки из формы *Qiymət sorğusu* (техника, проблема, имя, телефон, текст). Статусы, заметки, ответ в WhatsApp, создание заказа из заявки в один клик.
-- **Слайдер, Услуги, Партнёры**: всё на трёх языках, загрузка картинок, порядок меняется перетаскиванием, элементы можно скрывать.
+- **Слайдер, Услуги, Партнёры**: всё на трёх языках, загрузка картинок, порядок меняется перетаскиванием, элементы можно скрывать. Ссылки кнопок слайдера: имя страницы (`qiymet-sorgusu`, `xidmetler#ssd`), `whatsapp` или полный адрес.
 - **Тексты сайта**: все надписи сайта по блокам, на трёх языках, с поиском и кнопкой «вернуть исходный текст».
 - **Настройки**:
   - телефоны, e-mail, часы работы, адрес, карта;
+  - две фотографии блока «О нас»;
   - номер WhatsApp и текст первого сообщения;
   - соцсети, логотип, favicon, картинка для соцсетей;
   - префикс кода, e-mail для уведомлений о заявках;
@@ -34,58 +80,42 @@
 - **Администраторы и профиль**: добавление админов, смена пароля.
 - Интерфейс админки на **русском и азербайджанском** (переключатель RU / AZ вверху).
 
-### API для сайта
+## API для сайта
 
-- `GET api/track.php?kod=ALM-123456&lang=az` — данные заказа для страницы отслеживания. Имя и телефон клиента маскируются, внутренние заметки не отдаются. Ограничение: 30 запросов за 10 минут с одного IP.
-- `POST api/price-request.php` — поля `device, problem, name, phone, message, lang`, плюс скрытое поле-ловушка `website` против ботов.
+- `GET /api/track?kod=ALM-123456&lang=az` — данные заказа в JSON. Имя и телефон клиента маскируются, внутренние заметки не отдаются. Ограничение: 30 запросов за 10 минут с одного IP.
+- `POST /api/price-request` — поля `device, problem, name, phone, message, lang`, плюс скрытое поле-ловушка `website` против ботов.
   - AJAX-запрос получает ответ в JSON.
   - Обычная форма возвращает посетителя на ту же страницу с `?sorgu=ok`.
   - Ограничение: 5 заявок за 10 минут с одного IP.
 
-## Установка на хостинг
+## Установка на хостинг (cPanel)
 
-1. Залить файлы в корень сайта (PHP 8.1+, расширения `pdo_mysql`, `mbstring`, `fileinfo`).
-2. Создать базу MySQL/MariaDB (кодировка `utf8mb4`).
-3. Скопировать `config.sample.php` → `config.php` и вписать доступы к базе.
-4. Открыть `https://сайт/install.php`: таблицы создадутся, заполнятся тексты, услуги, слайды и партнёры, создастся первый администратор.
-5. После установки `install.php` блокируется (`storage/installed.lock`). Файл можно удалить.
-6. Папки `storage/` и `uploads/` должны быть доступны PHP на запись.
+Требования: PHP 8.1+, расширения `pdo_mysql`, `mbstring`, `fileinfo`; MySQL/MariaDB.
 
-Защита на Apache уже настроена через `.htaccess`:
-- папки `app/` и `storage/` закрыты для браузера;
-- в `uploads/` запрещено выполнение PHP.
+1. **Код.** cPanel → *Git™ Version Control* → *Create*: Clone URL `https://github.com/misha17-27/alomaster.com.git`, путь `repositories/alomaster.com`.
+2. **Куда выкладывать.** В `.cpanel.yml` строка `DEPLOYPATH` — папка сайта (сейчас `/home/alomaster/yeni.alomaster.com/`, для проверки на поддомене). Document root домена лучше направить в `DEPLOYPATH/public`. Если это нельзя (основной домен в `public_html`), выкладывайте прямо в `public_html`: корневой `.htaccess` сам отправит все запросы в `public/`.
+3. **Выкладка.** *Manage* → *Pull or Deploy* → *Update from Remote* → *Deploy HEAD Commit*. Так же обновляется сайт после каждого изменения на GitHub.
+4. **База.** cPanel → *MySQL Databases*: создать базу (`utf8mb4`) и пользователя с правами на неё.
+5. **Настройки** (один раз, на сервере): в `DEPLOYPATH/config/` скопировать `config.sample.php` → `config.php`, вписать доступы к базе и `site_url` (например `https://alomaster.com`, нужен для `canonical`, `hreflang`, `sitemap.xml`).
+6. **Установка.** Открыть `https://сайт/install`: создадутся таблицы, тексты, услуги, слайды, партнёры и первый администратор. После этого установщик блокируется (`storage/installed.lock`).
+7. Папки `storage/` и `public/uploads/` должны быть доступны PHP на запись.
 
-На nginx нужно закрыть `app/` и `storage/` и запретить PHP в `uploads/` в конфиге сервера.
+Деплой никогда не трогает `config/config.php`, `storage/` и `public/uploads/`: их нет в git.
+При обновлении кода новые тексты и настройки сами добавляются в базу, когда администратор открывает админку. Существующие тексты не меняются.
+
+**nginx** (вместо `.htaccess`): `root …/public;`, `location / { try_files $uri $uri/ /index.php?$query_string; }`, обработка `*.php` через PHP-FPM, и запрет выполнения PHP в `/uploads/`.
 
 ## Локальная проверка (без MySQL)
 
 ```powershell
-copy config.sample.php config.php   # в config.php: 'driver' => 'sqlite', 'debug' => true
-php install.php admin@example.test "ПарольМин8Символов" "Admin"
-php -S 127.0.0.1:8090 -t .
+copy config\config.sample.php config\config.php   # в config.php: 'driver' => 'sqlite', 'debug' => true
+php app/install.php admin@example.test "ПарольМин8Символов" "Admin"
+php -S 127.0.0.1:8090 -t public public/index.php
 ```
 
-Админка: http://127.0.0.1:8090/admin/
-
-## Структура
-
-```
-admin/            админ-панель (index.php?section=…), assets/, lang/az.php, sections/
-api/              track.php, price-request.php
-app/              bootstrap, БД (PDO), схема, хелперы, языки, авторизация, начальные данные (seed/)
-dizayn/           HTML-прототипы главной: versiya-1/2/3.html, i18n.js
-storage/          SQLite-база и служебные файлы (не в git)
-uploads/          загруженные картинки (не в git)
-install.php       установщик
-config.sample.php образец настроек → config.php (не в git)
-```
+Сайт: http://127.0.0.1:8090/ · Админка: http://127.0.0.1:8090/admin/
 
 ## Важно
 
-- Картинки слайдера, логотипа и партнёров пока ссылаются на `alomaster.com/wp-content/uploads/…`. Перед отключением WordPress их нужно перезалить через админку: Слайдер / Партнёры / Настройки → Логотип.
-- `index.php` в корне временно ведёт на `dizayn/`. Публичные страницы будут сделаны после выбора дизайна:
-  - главная;
-  - услуги;
-  - партнёры;
-  - отслеживание (`izleme.php`);
-  - запрос цены (`qiymet-sorgusu.php`).
+- Картинки слайдера, логотипа, партнёров и блока «О нас» пока ссылаются на `alomaster.com/wp-content/uploads/…`. Перед отключением WordPress их нужно перезалить через админку: Слайдер / Партнёры / Настройки → Логотип и SEO.
+- Старые адреса страниц WordPress не перенаправляются на новые. Если у старого сайта были проиндексированные страницы, для них стоит добавить 301-редиректы (в `app/site/router.php` или `.htaccess`).

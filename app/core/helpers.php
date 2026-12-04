@@ -52,6 +52,12 @@ function media_url(?string $path): string
     $path = (string) $path;
     if ($path === '') return '';
     if (preg_match('~^(https?:)?//~i', $path)) return $path;
+    // a file of public/ gets its change time: a new or replaced picture is never taken from an old cache
+    // (Cloudflare and browsers keep pictures, even a "not found" answer, for up to a month)
+    $file = PUBLIC_DIR . '/' . ltrim($path, '/');
+    if (!preg_match('~[?#]|\.\.~', $path) && is_file($file)) {
+        return url($path) . '?v=' . filemtime($file);
+    }
     return url($path);
 }
 

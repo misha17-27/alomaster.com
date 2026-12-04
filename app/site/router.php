@@ -92,7 +92,8 @@ if (isset(SITE_ROUTES[$reqRoute])) {
     exit;
 }
 
-// unknown address
+// unknown address (not cached: a file that is missing now may be uploaded a minute later)
+header('Cache-Control: no-store');
 set_lang($reqLang);
 $GLOBALS['site_route'] = '';
 site_boot();

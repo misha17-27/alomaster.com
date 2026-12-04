@@ -25,7 +25,12 @@ function role_badge(string $role): string
 function user_form_error(array $me, string $login, string $role, string $pass, bool $passRequired, int $id = 0): string
 {
     $hash = (string) val('SELECT password_hash FROM admins WHERE id = ?', [$me['id']]);
-    if (!password_verify((string) ($_POST['my_password'] ?? ''), $hash)) return __('Ваш пароль указан неверно.');
+    $mine = (string) ($_POST['my_password'] ?? '');
+    if (!password_verify($mine, $hash)) {
+        // the usual slip: the new user's password typed once more, as in a "repeat password" field
+        if ($pass !== '' && hash_equals($pass, $mine)) return __('В поле «Ваш собственный пароль» введён пароль нового пользователя. Там нужен ваш пароль — тот, с которым вы вошли в панель.');
+        return __('Ваш пароль неверный. Введите пароль, с которым вы сами входите в панель.');
+    }
     if (!valid_login($login)) return __('Логин: латинские буквы, цифры, точка, дефис или e-mail — от 3 символов.');
     if (!isset(ADMIN_ROLES[$role])) return __('Выберите роль.');
     if (($passRequired || $pass !== '') && mb_strlen($pass) < 8) return __('Пароль должен быть не короче 8 символов.');
@@ -91,7 +96,8 @@ $old = $_SESSION['_old'] ?? [];
 unset($_SESSION['_old']);
 $roles = role_names();
 $loginHint = e(__('Латинскими буквами, например anar или anar@alomaster.com. С ним входят в панель.'));
-$myPass = fn() => field_text('my_password', __('Ваш пароль — для подтверждения'), '', ['type' => 'password', 'required' => true, 'autocomplete' => 'current-password']);
+$myPass = fn() => '<div class="confirm-box">' . field_text('my_password', __('Ваш собственный пароль — для подтверждения'), '', ['type' => 'password', 'required' => true, 'autocomplete' => 'current-password'],
+    e(__('Пароль, с которым вы сами вошли в панель (:l), — не пароль пользователя, которого добавляете или меняете.', ['l' => $me['email']]))) . '</div>';
 
 /* ---------- edit one user ---------- */
 if ($action === 'edit' && $user) {

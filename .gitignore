@@ -1,0 +1,15 @@
+# local configuration and data
+/config.php
+/storage/*
+!/storage/.htaccess
+!/storage/.gitkeep
+/uploads/*
+!/uploads/.htaccess
+!/uploads/.gitkeep
+
+# tooling
+/.claude/
+.DS_Store
+Thumbs.db
+*.log
+~$*

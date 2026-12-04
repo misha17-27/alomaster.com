@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ALOMaster.com — Kompüter və noutbuk təmiri, onlayn izləmə</title>
+<meta name="description" content="ALOMaster.com — rəsmi və peşəkar servis mərkəzlərini birləşdirən onlayn texniki xidmət platforması. Təmirin onlayn izlənməsi, ünvandan təhvil və çatdırılma.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#060A13; --bg-2:#0A1020; --panel:#0D1526; --panel-2:#111B30; --line:rgba(148,170,210,.13); --line-2:rgba(148,170,210,.22);
+  --text:#E8EEF8; --muted:#8E9BB3; --dim:#5D6A82;
+  --sky:#4CA9E4; --sea:#0487CD; --green:#8CCB35; --green-b:#80BE2B; --blue:#2F6BEA;
+  --grad:linear-gradient(100deg,#4CA9E4,#8CCB35);
+  --r:24px;
+  --head:'Unbounded',system-ui,sans-serif; --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'JetBrains Mono',ui-monospace,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{font-family:var(--body);background:var(--bg);color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img{max-width:100%;display:block}
+a{color:inherit;text-decoration:none}
+button,input,textarea{font:inherit;color:inherit}
+.container{width:min(1240px,100% - 40px);margin-inline:auto}
+.ico{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ico-fill{fill:currentColor;stroke:none}
+.mono{font-family:var(--mono);letter-spacing:.02em}
+.gtext{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;height:54px;padding:0 26px;border-radius:999px;font-weight:600;font-size:15px;border:0;cursor:pointer;transition:transform .2s,box-shadow .3s,background .3s,color .3s;white-space:nowrap}
+.btn:hover{transform:translateY(-2px)}
+.btn-glow{background:var(--grad);color:#061018;box-shadow:0 0 0 1px rgba(255,255,255,.15) inset,0 14px 40px -12px rgba(140,203,53,.55)}
+.btn-glow:hover{box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 18px 50px -10px rgba(76,169,228,.7)}
+.btn-line{background:rgba(255,255,255,.04);color:var(--text);box-shadow:inset 0 0 0 1px var(--line-2);backdrop-filter:blur(8px)}
+.btn-line:hover{box-shadow:inset 0 0 0 1px var(--sky);background:rgba(76,169,228,.08)}
+.btn-wa{background:#25D366;color:#04210F}
+.btn-sm{height:44px;padding:0 20px;font-size:14px}
+
+/* language switcher */
+.lang{display:inline-flex;gap:2px;padding:4px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.lang button{border:0;background:none;cursor:pointer;color:var(--muted);font-family:var(--mono);font-size:12px;font-weight:700;padding:8px 10px;border-radius:999px;line-height:1}
+.lang button:hover{color:#fff}
+.lang button[aria-pressed="true"]{background:var(--grad);color:#061018}
+.nav .lang{display:none}
+h1,h2,h3{overflow-wrap:break-word}
+
+/* topbar */
+.topbar{position:relative;z-index:61;background:#03060C;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
+.topbar .container{display:flex;justify-content:space-between;align-items:center;min-height:40px;gap:20px}
+.tb-l{display:flex;flex-wrap:wrap;gap:4px 26px}
+.topbar a,.topbar span{display:inline-flex;align-items:center;gap:8px}
+.topbar a:hover{color:var(--text)}
+.topbar .ico{width:15px;height:15px;color:var(--sky)}
+.tb-r .ico{color:#25D366}
+
+/* header */
+.header{position:fixed;left:0;right:0;top:40px;z-index:60;transition:top .3s,background .3s,border-color .3s;border-bottom:1px solid transparent}
+.header.scrolled{top:0;background:rgba(6,10,19,.78);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-color:var(--line)}
+.header .container{display:flex;align-items:center;height:78px;gap:24px}
+.logo{font-family:var(--head);font-weight:700;font-size:24px;letter-spacing:-.04em}
+.logo .a{color:var(--green-b)} .logo .m{color:#fff} .logo .c{color:var(--sky)}
+.nav{display:flex;gap:2px;margin:0 auto;padding:5px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--line);backdrop-filter:blur(10px)}
+.nav a{padding:8px 16px;border-radius:999px;font-size:14px;font-weight:500;color:#C3CCDB;transition:.2s}
+.nav a:hover{color:#fff;background:rgba(255,255,255,.06)}
+.nav a.active{background:rgba(255,255,255,.1);color:#fff}
+.h-actions{display:flex;gap:10px;align-items:center}
+.icon-btn{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.05);border:1px solid var(--line-2);cursor:pointer;color:var(--text)}
+.burger{display:none}
+
+/* hero slider */
+.hero{position:relative;min-height:max(720px,100vh);display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding:150px 0 48px}
+.hero-bg{position:absolute;inset:0}
+.hero-bg img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.12);transition:opacity 1.2s ease,transform 8s ease-out}
+.hero-bg img.is-active{opacity:.85;transform:scale(1)}
+.hero-bg::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(90deg,rgba(6,10,19,.96) 0%,rgba(6,10,19,.78) 42%,rgba(6,10,19,.25) 100%),
+  linear-gradient(180deg,rgba(6,10,19,.2) 0%,transparent 40%,var(--bg) 100%)}
+.hero-grid-lines{position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:80px 80px;mask-image:radial-gradient(ellipse at 30% 60%,#000 0%,transparent 70%);-webkit-mask-image:radial-gradient(ellipse at 30% 60%,#000 0%,transparent 70%);opacity:.5}
+.hero .container{position:relative;z-index:2}
+.hero-main{display:grid;grid-template-columns:1fr 80px;gap:40px;align-items:end}
+.slides{display:grid}
+.slide{grid-area:1/1;opacity:0;transform:translateY(-12px);transition:opacity .3s,transform .3s;pointer-events:none;max-width:880px}
+.slide.is-active{opacity:1;transform:none;pointer-events:auto;transition:opacity .7s .3s,transform .7s .3s}
+.slide .label{display:inline-flex;align-items:center;gap:12px;font-size:13px;color:var(--sky);padding:7px 14px;border-radius:999px;border:1px solid rgba(76,169,228,.35);background:rgba(76,169,228,.08)}
+.slide .label .mono{color:#fff;opacity:.6}
+.slide h1{font-family:var(--head);font-weight:600;font-size:clamp(34px,4.3vw,62px);line-height:1.06;letter-spacing:-.045em;margin:26px 0 22px}
+.slide p{font-size:18px;color:#B5C0D3;max-width:600px}
+.slide .btns{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
+.vnav{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.vnav button{display:flex;align-items:center;gap:12px;background:none;border:0;cursor:pointer;color:var(--dim);font-family:var(--mono);font-size:13px;padding:6px 0}
+.vnav button .ln{width:24px;height:2px;background:var(--line-2);border-radius:2px;overflow:hidden;transition:width .4s}
+.vnav button .ln i{display:block;height:100%;width:0;background:var(--grad)}
+.vnav button.is-active{color:#fff}
+.vnav button.is-active .ln{width:54px}
+.vnav button.is-active .ln i{animation:fill var(--dur,6.5s) linear forwards}
+@keyframes fill{to{width:100%}}
+
+/* tracking command bar */
+.track{margin-top:44px;display:grid;grid-template-columns:auto 1fr;gap:16px 30px;align-items:center;padding:22px 24px;border-radius:28px;background:rgba(13,21,38,.72);border:1px solid var(--line-2);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);box-shadow:0 30px 80px -30px rgba(0,0,0,.8)}
+.track-t{display:flex;gap:16px;align-items:center}
+.track-t .ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;background:linear-gradient(135deg,rgba(76,169,228,.25),rgba(140,203,53,.2));border:1px solid rgba(76,169,228,.35);color:#9fd6ff}
+.track-t .ic .ico{width:24px;height:24px}
+.track-t h2{font-family:var(--head);font-weight:500;font-size:18px;letter-spacing:-.02em}
+.track-t p{color:var(--muted);font-size:14px}
+.track-form{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 22px;border-radius:999px;background:#050912;border:1px solid var(--line-2);transition:border-color .3s,box-shadow .3s}
+.track-form:focus-within{border-color:var(--sky);box-shadow:0 0 0 4px rgba(76,169,228,.15),0 0 40px -10px rgba(76,169,228,.6)}
+.track-form .pr{color:var(--green);font-family:var(--mono);font-weight:700}
+.track-form input{flex:1;min-width:0;height:50px;background:none;border:0;outline:none;font-family:var(--mono);font-size:16px;letter-spacing:.06em}
+.track-form input::placeholder{color:var(--dim);letter-spacing:.02em}
+.track-form.shake{animation:shake .4s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.track-st{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:500;color:#C3CCDB;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--line)}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 10px var(--c)}
+
+/* ticker */
+.ticker{border-block:1px solid var(--line);background:linear-gradient(90deg,rgba(76,169,228,.06),rgba(140,203,53,.06));overflow:hidden;padding:20px 0}
+.ticker-track{display:flex;width:max-content;animation:marq 45s linear infinite;font-family:var(--head);font-weight:500;font-size:20px;letter-spacing:-.02em;color:#C9D3E3;white-space:nowrap}
+.ticker-track span{display:inline-flex;align-items:center;gap:40px;padding-right:40px}
+.ticker-track span::after{content:"✦";color:var(--green);font-size:14px}
+@keyframes marq{to{transform:translateX(-50%)}}
+
+/* sections */
+.section{padding:120px 0;position:relative}
+.kicker{display:inline-flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12.5px;color:var(--sky);text-transform:uppercase;letter-spacing:.12em}
+.kicker::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--green);box-shadow:0 0 12px var(--green)}
+.h2{font-family:var(--head);font-weight:600;font-size:clamp(30px,3.6vw,50px);line-height:1.08;letter-spacing:-.045em;margin-top:16px}
+.sec-head{display:flex;justify-content:space-between;align-items:flex-end;gap:30px;margin-bottom:54px}
+.sec-head p{color:var(--muted);max-width:420px}
+
+/* bento about */
+.glow-bg{position:relative;overflow:hidden}
+.glow-bg::before{content:"";position:absolute;width:700px;height:700px;left:-250px;top:0;background:radial-gradient(circle,rgba(47,107,234,.18),transparent 65%);pointer-events:none}
+.bento{display:grid;grid-template-columns:repeat(12,1fr);gap:18px;position:relative}
+.card{position:relative;background:linear-gradient(180deg,var(--panel-2),var(--panel));border:1px solid var(--line);border-radius:var(--r);padding:34px;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(140deg,rgba(76,169,228,.35),transparent 35%,transparent 65%,rgba(140,203,53,.25));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.7}
+.b-about{grid-column:span 7;grid-row:span 2;display:flex;flex-direction:column}
+.b-about p{color:#B5C0D3;font-size:17px;margin-top:24px}
+.b-about .slogan{margin-top:auto;padding-top:34px;font-family:var(--head);font-weight:500;font-size:clamp(20px,2vw,26px);line-height:1.25;letter-spacing:-.03em}
+.b-img{grid-column:span 5;padding:0;min-height:260px}
+.b-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.85}
+.b-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 40%,rgba(6,10,19,.85))}
+.b-img .cap{position:absolute;left:24px;bottom:22px;right:24px;z-index:2;display:flex;align-items:center;gap:10px;font-size:14px;color:#DCE4F0}
+.b-img .cap .ico{color:var(--green)}
+.b-track{grid-column:span 5}
+.b-track h3,.b-feat h3{font-family:var(--head);font-weight:500;font-size:19px;line-height:1.3;letter-spacing:-.02em}
+.b-track p{color:var(--muted);font-size:15px;margin-top:12px}
+.timeline{margin-top:22px;display:grid;gap:0;position:relative}
+.timeline .row{display:grid;grid-template-columns:26px 1fr auto;gap:14px;align-items:center;padding:9px 0;font-size:14px;color:#C3CCDB}
+.timeline .row .dot{width:12px;height:12px;border-radius:50%;margin-inline:auto;background:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 18%,transparent),0 0 16px var(--c)}
+.timeline .row .mono{font-size:12px;color:var(--dim)}
+.timeline .row.now{color:#fff;font-weight:600}
+.timeline .row.now .mono{color:var(--sky)}
+.timeline::before{content:"";position:absolute;left:12px;top:18px;bottom:18px;width:2px;background:linear-gradient(var(--sky),var(--green));opacity:.35}
+.b-feat{grid-column:span 4;transition:transform .3s,border-color .3s}
+.b-feat:hover{transform:translateY(-6px);border-color:var(--line-2)}
+.b-feat .ic{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;margin-bottom:26px;background:rgba(76,169,228,.1);border:1px solid rgba(76,169,228,.3);color:#9fd6ff}
+.b-feat:nth-child(5) .ic{background:rgba(140,203,53,.1);border-color:rgba(140,203,53,.3);color:#bfe889}
+.b-feat .ic .ico{width:24px;height:24px}
+.b-feat p{color:var(--muted);font-size:15px;margin-top:12px}
+.b-feat .no{position:absolute;right:26px;top:26px;font-family:var(--mono);font-size:12px;color:var(--dim)}
+.subtitle-row{grid-column:1/-1;display:flex;align-items:center;gap:18px;margin-top:22px}
+.subtitle-row h3{font-family:var(--head);font-weight:500;font-size:22px;letter-spacing:-.03em;white-space:nowrap}
+.subtitle-row::after{content:"";flex:1;height:1px;background:var(--line-2)}
+
+/* services list */
+.svc-list{display:grid;grid-template-columns:1fr 1fr;gap:0 40px;border-top:1px solid var(--line)}
+.svc{position:relative;display:grid;grid-template-columns:48px 44px 1fr 44px;gap:16px;align-items:center;padding:22px 14px;border-bottom:1px solid var(--line);transition:background .3s;overflow:hidden;border-radius:0}
+.svc::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(76,169,228,.12),rgba(140,203,53,.06) 60%,transparent);opacity:0;transition:opacity .35s}
+.svc:hover::before{opacity:1}
+.svc>*{position:relative}
+.svc .n{font-family:var(--mono);font-size:13px;color:var(--dim);transition:color .3s}
+.svc .i{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.04);border:1px solid var(--line);color:#9fd6ff;transition:.3s}
+.svc h3{font-family:var(--head);font-weight:500;font-size:16.5px;line-height:1.35;letter-spacing:-.02em}
+.svc .go{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line-2);color:var(--muted);transition:.35s}
+.svc:hover .n{color:var(--green)}
+.svc:hover .i{background:rgba(76,169,228,.15);border-color:rgba(76,169,228,.45)}
+.svc:hover .go{background:var(--grad);color:#061018;border-color:transparent;transform:rotate(-45deg)}
+.svc.all h3{color:var(--sky)}
+.svc.all .i{background:var(--grad);color:#061018;border:0}
+
+/* partners */
+.partners{padding:100px 0;border-top:1px solid var(--line);background:var(--bg-2)}
+.marquee{overflow:hidden;mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 10%,#000 90%,transparent)}
+.marquee+.marquee{margin-top:16px}
+.m-track{display:flex;width:max-content;animation:marq 40s linear infinite}
+.marquee.rev .m-track{animation-direction:reverse}
+.marquee:hover .m-track{animation-play-state:paused}
+.p-logo{flex:none;margin-right:16px;width:210px;height:110px;border-radius:20px;border:1px solid var(--line);background:var(--panel);overflow:hidden;display:block;position:relative;transition:border-color .3s,background .3s}
+.p-logo img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) invert(1) contrast(1.1);mix-blend-mode:screen;opacity:.72;transition:opacity .3s}
+.p-logo:hover{border-color:var(--sky);background:#fff}
+.p-logo:hover img{filter:none;mix-blend-mode:normal;opacity:1}
+
+/* price request */
+.price{padding:120px 0}
+.price-grid{display:grid;grid-template-columns:1fr 1.15fr;gap:60px;align-items:start}
+.price-l p{color:#B5C0D3;font-size:17px;margin-top:20px;max-width:460px}
+.contact-tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:36px}
+.ct{display:flex;gap:14px;align-items:center;padding:18px;border-radius:18px;background:var(--panel);border:1px solid var(--line);transition:border-color .3s,transform .3s}
+.ct:hover{border-color:var(--line-2);transform:translateY(-3px)}
+.ct .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(76,169,228,.1);color:#9fd6ff;flex:none}
+.ct.wa .ic{background:rgba(37,211,102,.14);color:#4BE58A}
+.ct small{display:block;color:var(--dim);font-size:12px}
+.ct b{font-weight:600;font-size:15px}
+.form-card{padding:38px}
+.form-card h3{font-family:var(--head);font-weight:500;font-size:22px;letter-spacing:-.03em}
+.form-card .sub{color:var(--muted);font-size:14.5px;margin:6px 0 26px}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.field{display:flex;flex-direction:column;gap:8px;font-size:12.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.field.full{grid-column:1/-1}
+.field input,.field textarea{background:#060B16;border:1px solid var(--line-2);border-radius:14px;padding:14px 16px;font-size:15px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--text);outline:none;resize:vertical;transition:border-color .3s,box-shadow .3s}
+.field input::placeholder,.field textarea::placeholder{color:var(--dim)}
+.field input:focus,.field textarea:focus{border-color:var(--sky);box-shadow:0 0 0 4px rgba(76,169,228,.14)}
+.form-card .btn{width:100%;margin-top:20px}
+.form-card .note{display:flex;gap:10px;align-items:center;margin-top:16px;color:var(--dim);font-size:13px}
+.form-card .note .ico{width:16px;height:16px;color:var(--green)}
+
+/* footer */
+.footer{border-top:1px solid var(--line);padding:80px 0 0;background:#03060C;color:var(--muted);font-size:15px;position:relative;overflow:hidden}
+.f-grid{display:grid;grid-template-columns:1.5fr 1fr 1fr 1.2fr;gap:40px;position:relative;z-index:1}
+.footer h5{font-family:var(--mono);font-weight:500;font-size:12.5px;text-transform:uppercase;letter-spacing:.12em;color:var(--sky);margin-bottom:20px}
+.footer ul{list-style:none;display:grid;gap:11px}
+.footer a:hover{color:#fff}
+.footer .fc li{display:flex;gap:12px;align-items:center}
+.footer .fc .ico{width:17px;height:17px;color:var(--dim)}
+.footer p{max-width:320px;margin-top:16px}
+.wordmark{font-family:var(--head);font-weight:700;font-size:clamp(60px,13vw,200px);letter-spacing:-.06em;line-height:.8;text-align:center;margin-top:70px;background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,0) 85%);-webkit-background-clip:text;background-clip:text;color:transparent;user-select:none;white-space:nowrap}
+.f-bottom{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;padding:22px 0;border-top:1px solid var(--line);font-size:13px;color:var(--dim)}
+
+.wa-float{position:fixed;right:22px;bottom:22px;z-index:70;width:60px;height:60px;border-radius:50%;background:#25D366;color:#fff;display:grid;place-items:center;box-shadow:0 0 0 6px rgba(37,211,102,.15),0 14px 40px -8px rgba(37,211,102,.7)}
+.wa-float .ico{width:30px;height:30px}
+.toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,30px);opacity:0;background:#fff;color:#061018;padding:14px 20px;border-radius:999px;font-size:14px;font-weight:600;z-index:100;transition:.35s;pointer-events:none;max-width:calc(100% - 40px)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .8s,transform .8s}
+.reveal.in{opacity:1;transform:none}
+
+@media (max-width:1180px){
+  .nav{display:none;position:absolute;top:78px;left:20px;right:20px;flex-direction:column;border-radius:20px;background:rgba(10,16,32,.97);padding:10px}
+  .nav.open{display:flex}
+  .h-actions .lang{display:none}
+  .nav .lang{display:inline-flex;align-self:flex-start;margin:4px 0 8px 6px}
+  .nav a{padding:12px 16px}
+  .burger{display:grid}
+  .h-actions .btn{display:none}
+  .header .container{justify-content:space-between}
+}
+@media (max-width:1100px){
+  .hero-main{grid-template-columns:1fr}
+  .vnav{flex-direction:row;align-items:center;justify-content:flex-start;gap:18px}
+  .track{grid-template-columns:1fr}
+  .b-about,.b-img,.b-track{grid-column:1/-1}
+  .b-feat{grid-column:span 6}
+  .b-feat:last-of-type{grid-column:1/-1}
+  .svc-list{grid-template-columns:1fr}
+  .price-grid{grid-template-columns:1fr}
+  .f-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:640px){
+  .tb-r{display:none}
+  .topbar .container{padding:8px 0}
+  .tb-l{gap:2px 16px;font-size:12px}
+  .header{top:58px}
+  .hero{padding-top:170px}
+  .slide p{font-size:16px}
+  .track{padding:18px}
+  .track-form{flex-wrap:wrap;border-radius:22px;padding:8px}
+  .track-form .pr{padding-left:12px}
+  .track-form .btn{width:100%}
+  .b-feat{grid-column:1/-1}
+  .card{padding:26px}
+  .subtitle-row h3{white-space:normal;font-size:19px}
+  .svc{grid-template-columns:34px 40px 1fr 40px;gap:12px;padding:18px 6px}
+  .svc .i,.svc .go{width:40px;height:40px}
+  .svc h3{font-size:15px}
+  .sec-head{flex-direction:column;align-items:flex-start}
+  .contact-tiles,.fgrid{grid-template-columns:1fr}
+  .form-card{padding:26px}
+  .f-grid{grid-template-columns:1fr}
+  .section,.price{padding:90px 0}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.62l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
+  <symbol id="i-filecheck" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="m9 15 2 2 4-4"/></symbol>
+  <symbol id="i-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3"/><path d="M12 12V8"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+  <symbol id="s-diag" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="s-format" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="s-hw" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></symbol>
+  <symbol id="s-fan" viewBox="0 0 24 24"><path d="M10.83 16.38a6.08 6.08 0 0 1-8.62-7l5.41 1.45a6.08 6.08 0 0 1 7-8.62l-1.45 5.41a6.08 6.08 0 0 1 8.62 7l-5.41-1.45a6.08 6.08 0 0 1-7 8.62l1.45-5.41Z"/><path d="M12 12v.01"/></symbol>
+  <symbol id="s-battery" viewBox="0 0 24 24"><path d="M15 7h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-2"/><path d="M6 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h1"/><path d="m11 7-3 5h4l-3 5"/><path d="M22 11v2"/></symbol>
+  <symbol id="s-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
+  <symbol id="s-speed" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+  <symbol id="s-data" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></symbol>
+  <symbol id="s-wifi" viewBox="0 0 24 24"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.86a10 10 0 0 1 14 0"/><path d="M8.5 16.43a5 5 0 0 1 7 0"/></symbol>
+  <symbol id="s-pc" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="s-plus" viewBox="0 0 24 24"><path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M21 16v2a4 4 0 0 1-4 4h-5"/></symbol>
+  <symbol id="i-wa" viewBox="0 0 24 24"><path d="M17.47 14.38c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.16-.17.2-.35.22-.64.08-.3-.15-1.26-.47-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.14.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.03-.52-.07-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.07 2.88 1.21 3.07c.15.2 2.1 3.2 5.08 4.49.71.31 1.26.49 1.7.63.71.22 1.36.19 1.87.12.57-.09 1.76-.72 2-1.41.25-.7.25-1.29.18-1.41-.08-.13-.28-.2-.57-.35m-5.42 7.4h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.74.98 1-3.65-.24-.37a9.86 9.86 0 0 1-1.51-5.26c0-5.45 4.44-9.88 9.89-9.88 2.64 0 5.12 1.03 6.99 2.9a9.83 9.83 0 0 1 2.89 6.99c0 5.45-4.44 9.88-9.88 9.88m8.41-18.3A11.82 11.82 0 0 0 12.05 0C5.5 0 .16 5.34.16 11.89c0 2.1.55 4.14 1.59 5.95L.06 24l6.3-1.65a11.88 11.88 0 0 0 5.68 1.45h.01c6.55 0 11.89-5.34 11.89-11.89a11.82 11.82 0 0 0-3.48-8.41Z"/></symbol>
+</svg>
+
+<div class="topbar">
+  <div class="container">
+    <div class="tb-l">
+      <a href="mailto:info@alomaster.com"><svg class="ico"><use href="#i-mail"/></svg>info@alomaster.com</a>
+      <a href="tel:+994705225000"><svg class="ico"><use href="#i-phone"/></svg>070 522 50 00</a>
+      <span><svg class="ico"><use href="#i-clock"/></svg>İş saatları 11:00 – 22:00</span>
+    </div>
+    <div class="tb-r"><a href="https://wa.me/994705225000" target="_blank" rel="noopener"><svg class="ico ico-fill"><use href="#i-wa"/></svg>WhatsApp dəstəyi</a></div>
+  </div>
+</div>
+
+<header class="header" id="header">
+  <div class="container">
+    <a href="#" class="logo" aria-label="ALOMaster.com"><span class="a">alo</span><span class="m">master</span><span class="c">.com</span></a>
+    <nav class="nav" id="nav">
+      <div class="lang" role="group" aria-label="Dil seçimi"><button type="button" data-lang="az" aria-pressed="true">AZ</button><button type="button" data-lang="en" aria-pressed="false">EN</button><button type="button" data-lang="ru" aria-pressed="false">RU</button></div>
+      <a href="#" class="active">Ana səhifə</a>
+      <a href="#haqqimizda">Haqqımızda</a>
+      <a href="#xidmetler">Xidmətlər</a>
+      <a href="#izleme">İzləmə</a>
+      <a href="#emekdaslar">Əməkdaşlar</a>
+      <a href="#elaqe">Əlaqə</a>
+    </nav>
+    <div class="h-actions">
+      <div class="lang" role="group" aria-label="Dil seçimi"><button type="button" data-lang="az" aria-pressed="true">AZ</button><button type="button" data-lang="en" aria-pressed="false">EN</button><button type="button" data-lang="ru" aria-pressed="false">RU</button></div>
+      <a class="btn btn-line btn-sm" href="#qiymet">Qiymət sorğusu</a>
+      <button class="icon-btn burger" id="burger" aria-label="Menyu"><svg class="ico"><use href="#i-menu"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<!-- HERO SLIDER + TRACKING -->
+<section class="hero" id="slider">
+  <div class="hero-bg">
+    <img class="is-active" src="https://alomaster.com/wp-content/uploads/2019/11/sekil-2.jpg" alt="">
+    <img src="https://alomaster.com/wp-content/uploads/2019/11/sekil1.jpg" alt="">
+    <img src="https://alomaster.com/wp-content/uploads/2019/11/sekil-3.jpg" alt="">
+  </div>
+  <div class="hero-grid-lines"></div>
+  <div class="container">
+    <div class="hero-main">
+      <div class="slides">
+        <div class="slide is-active">
+          <span class="label"><span class="mono">01</span>Kompüter · Noutbuk · Planşet · Printer</span>
+          <h1>Texniki problemlərin <span class="gtext">şəffaf və sürətli</span> onlayn həlli</h1>
+          <p>Rəsmi və peşəkar servis mərkəzlərini vahid rəqəmsal məkanda birləşdiririk — aparat təmirindən proqram təminatına qədər.</p>
+          <div class="btns">
+            <a class="btn btn-glow" href="#qiymet">Qiymət sorğusu <svg class="ico"><use href="#i-arrow"/></svg></a>
+            <a class="btn btn-line" href="#xidmetler">Xidmətlər</a>
+          </div>
+        </div>
+        <div class="slide">
+          <span class="label"><span class="mono">02</span>Real vaxt rejimində</span>
+          <h1>Təmir prosesini <span class="gtext">onlayn izləyin</span></h1>
+          <p>Fərdi izləmə kodu ilə cihazınızın statusunu — diaqnostika, təmir mərhələsi və ya təhvilə hazır olması — istənilən an yoxlayın.</p>
+          <div class="btns">
+            <a class="btn btn-glow" href="#izleme">Kodu daxil et <svg class="ico"><use href="#i-arrow"/></svg></a>
+            <a class="btn btn-line" href="#haqqimizda">Ətraflı</a>
+          </div>
+        </div>
+        <div class="slide">
+          <span class="label"><span class="mono">03</span>Ünvandan təhvil və çatdırılma</span>
+          <h1>Servisə gəlmədən <span class="gtext">rahat xidmət</span></h1>
+          <p>Nümayəndəmiz cihazı ünvanınızdan rəsmi təhvil-təslim aktı ilə qəbul edir və təmir bitdikdən sonra geri çatdırır.</p>
+          <div class="btns">
+            <a class="btn btn-wa" href="https://wa.me/994705225000" target="_blank" rel="noopener"><svg class="ico ico-fill"><use href="#i-wa"/></svg>WhatsApp-a yazın</a>
+            <a class="btn btn-line" href="tel:+994705225000">070 522 50 00</a>
+          </div>
+        </div>
+      </div>
+      <div class="vnav" id="vnav">
+        <button class="is-active" aria-label="Slayd 1"><span class="ln"><i></i></span>01</button>
+        <button aria-label="Slayd 2"><span class="ln"><i></i></span>02</button>
+        <button aria-label="Slayd 3"><span class="ln"><i></i></span>03</button>
+      </div>
+    </div>
+
+    <div class="track reveal" id="izleme">
+      <div class="track-t">
+        <div class="ic"><svg class="ico"><use href="#i-scan"/></svg></div>
+        <div>
+          <h2>Sifarişin izlənməsi</h2>
+          <p>Təhvil aktındakı izləmə kodunu daxil edin</p>
+        </div>
+      </div>
+      <form class="track-form" action="izleme.php" method="get" data-demo>
+        <span class="pr">&gt;_</span>
+        <input type="text" name="kod" placeholder="ALM-24817" aria-label="İzləmə kodu" autocomplete="off">
+        <button class="btn btn-glow" type="submit">Yoxla <svg class="ico"><use href="#i-arrow"/></svg></button>
+      </form>
+      <div class="track-st">
+        <span class="chip" style="--c:#4CA9E4"><i></i>Qəbul edilib</span>
+        <span class="chip" style="--c:#5B8CFF"><i></i>Təmirdədir</span>
+        <span class="chip" style="--c:#F5B544"><i></i>Gözləmədə</span>
+        <span class="chip" style="--c:#9AA5B8"><i></i>Geri qaytarılıb</span>
+        <span class="chip" style="--c:#8CCB35"><i></i>Təhvil verilib</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="ticker" aria-hidden="true">
+  <div class="ticker-track" id="ticker">
+    <span>Diaqnostika</span><span>Format və proqramlar</span><span>Hardware təmiri</span><span>Termal pasta</span><span>Batareya və enerji</span><span>Virus təmizlənməsi</span><span>SSD ilə 5–10x sürət</span><span>Data Recovery</span><span>Wi-Fi və şəbəkə</span><span>PC Build</span><span>Remote yardım</span>
+  </div>
+</div>
+
+<!-- ABOUT (BENTO) -->
+<section class="section glow-bg" id="haqqimizda">
+  <div class="container">
+    <div class="bento">
+      <article class="card b-about reveal">
+        <span class="kicker">Haqqımızda</span>
+        <h2 class="h2">ALOMaster.com – Haqqımızda</h2>
+        <p>ALOMaster.com rəsmi və peşəkar servis mərkəzlərini vahid rəqəmsal məkanda birləşdirən müasir onlayn texniki xidmət platformasıdır. Kompüter, noutbuk, planşet, monitor və printerlərin həm aparat təmirini, həm də əməliyyat sistemləri və proqramların quraşdırılmasını sürətli və etibarlı şəkildə həyata keçiririk.</p>
+        <div class="slogan">ALOMaster.com – <span class="gtext">Texniki problemlərin şəffaf və sürətli onlayn həlli!</span></div>
+      </article>
+
+      <div class="card b-img reveal">
+        <img src="https://alomaster.com/wp-content/uploads/2025/08/ram-1.jpg" alt="Noutbukun ana platası" loading="lazy">
+        <div class="cap"><svg class="ico"><use href="#i-check"/></svg>Aparat təmiri və proqram təminatı bir yerdə</div>
+      </div>
+
+      <article class="card b-track reveal">
+        <h3>Təmir Prosesini Onlayn İzləyin — Tam Nəzarət Sizdədir</h3>
+        <p>“Görəsən düzəldimi?” sualı ilə gözləməyə ehtiyac qalmır. Fərdi izləmə kodu ilə cihazınızın statusunu istənilən an real vaxt rejimində onlayn izləyə bilərsiniz.</p>
+        <div class="timeline" aria-hidden="true">
+          <div class="row" style="--c:#4CA9E4"><span class="dot"></span>Qəbul edilib<span class="mono">ALM-24817</span></div>
+          <div class="row now" style="--c:#5B8CFF"><span class="dot"></span>Təmirdədir<span class="mono">indi</span></div>
+          <div class="row" style="--c:#3A4660"><span class="dot"></span>Təhvil verilib<span class="mono">—</span></div>
+        </div>
+      </article>
+
+      <div class="subtitle-row reveal"><h3>Servisə Gəlmədən Rahat Xidmət</h3></div>
+
+      <article class="card b-feat reveal">
+        <span class="no">01</span>
+        <div class="ic"><svg class="ico"><use href="#i-truck"/></svg></div>
+        <h3>Ünvandan təhvil və çatdırılma</h3>
+        <p>Nümayəndəmiz ünvanınıza gələrək cihazı rəsmi təhvil-təslim aktı və izləmə kodu ilə qəbul edir, təmir bitdikdən sonra geri çatdırır.</p>
+      </article>
+      <article class="card b-feat reveal">
+        <span class="no">02</span>
+        <div class="ic"><svg class="ico"><use href="#i-filecheck"/></svg></div>
+        <h3>Şəffaf razılaşma</h3>
+        <p>Əvvəlcə dəqiq diaqnostika aparılır, problemin səbəbi və qiyməti sizinlə razılaşdırılır — təmirə yalnız sizin təsdiqinizdən sonra başlanılır.</p>
+      </article>
+      <article class="card b-feat reveal">
+        <span class="no">03</span>
+        <div class="ic"><svg class="ico"><use href="#i-network"/></svg></div>
+        <h3>Peşəkar şəbəkə</h3>
+        <p>Yalnız yoxlanılmış və zəmanətli xidmət göstərən rəsmi servis mərkəzləri ilə işləyirik.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- SERVICES -->
+<section class="section" id="xidmetler" style="padding-top:40px">
+  <div class="container">
+    <div class="sec-head reveal">
+      <div>
+        <span class="kicker">Xidmətlər</span>
+        <h2 class="h2">Laptop və PC servis<br>xidmətlərimiz</h2>
+      </div>
+      <p>Diaqnostikadan fərdi kompüter yığımına qədər — hər xidmətin ətraflı təsviri xidmətlər səhifəsindədir.</p>
+    </div>
+    <div class="svc-list reveal">
+      <a class="svc" href="xidmetler.php#diaqnostika"><span class="n">01</span><span class="i"><svg class="ico"><use href="#s-diag"/></svg></span><h3>Kompüter və Noutbuk Diaqnostikası</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc" href="xidmetler.php#format"><span class="n">02</span><span class="i"><svg class="ico"><use href="#s-format"/></svg></span><h3>Format və Proqramların Yenidən Qurulması</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc" href="xidmetler.php#hardware"><span class="n">03</span><span class="i"><svg class="ico"><use href="#s-hw"/></svg></span><h3>Ehtiyat Hissələrinin Təmiri və Dəyişdirilməsi</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc" href="xidmetler.php#temizlik"><span class="n">04</span><span class="i"><svg class="ico"><use href="#s-fan"/></svg></span><h3>Daxili Təmizlik və Termal Pasta Dəyişimi</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc" href="xidmetler.php#batareya"><span class="n">05</span><span class="i"><svg class="ico"><use href="#s-battery"/></svg></span><h3>Batareya və Enerji Problemlərinin Həlli</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc" href="xidmetler.php#virus"><span class="n">06</span><span class="i"><svg class="ico"><use href="#s-shield"/></svg></span><h3>Virus Təmizlənməsi və Təhlükəsizlik</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc" href="xidmetler.php#ssd"><span class="n">07</span><span class="i"><svg class="ico"><use href="#s-speed"/></svg></span><h3>SSD Dəyişimi və Kompüterin Sürətləndirilməsi</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc" href="xidmetler.php#data-recovery"><span class="n">08</span><span class="i"><svg class="ico"><use href="#s-data"/></svg></span><h3>Məlumatların Bərpası (Data Recovery)</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc" href="xidmetler.php#sebeke"><span class="n">09</span><span class="i"><svg class="ico"><use href="#s-wifi"/></svg></span><h3>İnternet və Şəbəkə Problemlərinin Həlli</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc" href="xidmetler.php#pc-build"><span class="n">10</span><span class="i"><svg class="ico"><use href="#s-pc"/></svg></span><h3>Sifarişlə Fərdi Kompüter Yığımı (PC Build)</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc" href="xidmetler.php#elave"><span class="n">11</span><span class="i"><svg class="ico"><use href="#s-plus"/></svg></span><h3>Müştəri Rahatlığı Üçün Əlavə İmkanlar</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+      <a class="svc all" href="xidmetler.php"><span class="n">→</span><span class="i"><svg class="ico"><use href="#i-grid"/></svg></span><h3>Bütün xidmətlərə bax</h3><span class="go"><svg class="ico"><use href="#i-arrow"/></svg></span></a>
+    </div>
+  </div>
+</section>
+
+<!-- PARTNERS -->
+<section class="partners" id="emekdaslar">
+  <div class="container">
+    <div class="sec-head reveal">
+      <div>
+        <span class="kicker">Əməkdaşlar</span>
+        <h2 class="h2">Əməkdaşlıq etdiyimiz şirkətlər</h2>
+      </div>
+      <a class="btn btn-line" href="emekdaslar.php">Bütün əməkdaşlar <svg class="ico"><use href="#i-arrow"/></svg></a>
+    </div>
+  </div>
+  <div class="marquee reveal"><div class="m-track" data-loop>
+    <a class="p-logo" href="emekdaslar.php"><img src="https://alomaster.com/wp-content/uploads/2019/12/part-05-1.jpg" alt="store.az" loading="lazy"></a>
+    <a class="p-logo" href="emekdaslar.php"><img src="https://alomaster.com/wp-content/uploads/2019/12/part-07-1.jpg" alt="Webline.az" loading="lazy"></a>
+    <a class="p-logo" href="emekdaslar.php"><img src="https://alomaster.com/wp-content/uploads/2022/01/p-01.jpg" alt="avtoehtiyat.com" loading="lazy"></a>
+    <a class="p-logo" href="emekdaslar.php"><img src="https://alomaster.com/wp-content/uploads/2022/01/p-02.jpg" alt="ADDA Project" loading="lazy"></a>
+    <a class="p-logo" href="emekdaslar.php"><img src="https://alomaster.com/wp-content/uploads/2022/01/p-03.jpg" alt="Hybrid Life" loading="lazy"></a>
+  </div></div>
+  <div class="marquee rev reveal"><div class="m-track" data-loop>
+    <a class="p-logo" href="emekdaslar.php"><img src="https://alomaster.com/wp-content/uploads/2022/01/p-04.jpg" alt="Tax Advisory" loading="lazy"></a>
+    <a class="p-logo" href="emekdaslar.php"><img src="https://alomaster.com/wp-content/uploads/2022/01/p-05.jpg" alt="kuryer.net" loading="lazy"></a>
+    <a class="p-logo" href="emekdaslar.php"><img src="https://alomaster.com/wp-content/uploads/2022/01/p-06.jpg" alt="wagon.az" loading="lazy"></a>
+    <a class="p-logo" href="emekdaslar.php"><img src="https://alomaster.com/wp-content/uploads/2022/01/p-07.jpg" alt="faster.az" loading="lazy"></a>
+  </div></div>
+</section>
+
+<!-- PRICE REQUEST -->
+<section class="price glow-bg" id="qiymet">
+  <div class="container price-grid">
+    <div class="price-l reveal">
+      <span class="kicker">Qiymət sorğusu</span>
+      <h2 class="h2">Problemi yazın —<br><span class="gtext">qiyməti razılaşdıraq</span></h2>
+      <p>Diaqnostikadan sonra problemin səbəbi və qiyməti sizinlə razılaşdırılır. Təmirə yalnız sizin təsdiqinizdən sonra başlanılır.</p>
+      <div class="contact-tiles" id="elaqe">
+        <a class="ct wa" href="https://wa.me/994705225000" target="_blank" rel="noopener"><span class="ic"><svg class="ico ico-fill"><use href="#i-wa"/></svg></span><span><small>WhatsApp</small><b>Birbaşa yazın</b></span></a>
+        <a class="ct" href="tel:+994705225000"><span class="ic"><svg class="ico"><use href="#i-phone"/></svg></span><span><small>Telefon</small><b>070 522 50 00</b></span></a>
+        <a class="ct" href="mailto:info@alomaster.com"><span class="ic"><svg class="ico"><use href="#i-mail"/></svg></span><span><small>Email</small><b>info@alomaster.com</b></span></a>
+        <div class="ct"><span class="ic"><svg class="ico"><use href="#i-clock"/></svg></span><span><small>İş saatları</small><b>11:00 – 22:00</b></span></div>
+      </div>
+    </div>
+    <form class="card form-card reveal" action="qiymet-sorgusu.php" method="post" data-demo>
+      <h3>Qiymət sorğusu forması</h3>
+      <p class="sub">Bütün xanaları doldurun, sizinlə əlaqə saxlayaq.</p>
+      <div class="fgrid">
+        <label class="field">Texnikanın adı<input name="texnika" placeholder="Məs: ASUS VivoBook 15" required></label>
+        <label class="field">Problemi<input name="problem" placeholder="Məs: şarj almır" required></label>
+        <label class="field">Adınız<input name="ad" placeholder="Ad, soyad" required></label>
+        <label class="field">Əlaqə nömrəsi<input name="telefon" type="tel" placeholder="050 000 00 00" required></label>
+        <label class="field full">Mətn<textarea name="mesaj" rows="4" placeholder="Problemi ətraflı təsvir edin..."></textarea></label>
+      </div>
+      <button class="btn btn-glow" type="submit">Sorğunu göndər <svg class="ico"><use href="#i-arrow"/></svg></button>
+      <div class="note"><svg class="ico"><use href="#i-lock"/></svg>Məlumatlarınız yalnız sorğunuzun cavablandırılması üçün istifadə olunur.</div>
+    </form>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="f-grid">
+      <div>
+        <a href="#" class="logo"><span class="a">alo</span><span class="m">master</span><span class="c">.com</span></a>
+        <p>Rəsmi və peşəkar servis mərkəzlərini vahid rəqəmsal məkanda birləşdirən onlayn texniki xidmət platforması.</p>
+      </div>
+      <div>
+        <h5>Menyu</h5>
+        <ul>
+          <li><a href="#haqqimizda">Haqqımızda</a></li>
+          <li><a href="#xidmetler">Xidmətlər</a></li>
+          <li><a href="#izleme">Sifarişin izlənməsi</a></li>
+          <li><a href="#emekdaslar">Əməkdaşlar</a></li>
+          <li><a href="#qiymet">Qiymət sorğusu</a></li>
+        </ul>
+      </div>
+      <div>
+        <h5>Xidmətlər</h5>
+        <ul>
+          <li><a href="xidmetler.php#diaqnostika">Diaqnostika</a></li>
+          <li><a href="xidmetler.php#hardware">Hardware təmiri</a></li>
+          <li><a href="xidmetler.php#ssd">SSD və sürətləndirmə</a></li>
+          <li><a href="xidmetler.php#data-recovery">Data Recovery</a></li>
+          <li><a href="xidmetler.php#pc-build">PC Build</a></li>
+        </ul>
+      </div>
+      <div>
+        <h5>Əlaqə</h5>
+        <ul class="fc">
+          <li><svg class="ico"><use href="#i-phone"/></svg><a href="tel:+994705225000">070 522 50 00</a></li>
+          <li><svg class="ico"><use href="#i-mail"/></svg><a href="mailto:info@alomaster.com">info@alomaster.com</a></li>
+          <li><svg class="ico"><use href="#i-clock"/></svg>11:00 – 22:00</li>
+          <li><svg class="ico ico-fill"><use href="#i-wa"/></svg><a href="https://wa.me/994705225000" target="_blank" rel="noopener">WhatsApp</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="wordmark" aria-hidden="true">alomaster</div>
+    <div class="f-bottom"><span>© 2026 ALOMaster.com. Bütün hüquqlar qorunur.</span><span>Texniki problemlərin şəffaf və sürətli onlayn həlli</span></div>
+  </div>
+</footer>
+
+<a class="wa-float" href="https://wa.me/994705225000" target="_blank" rel="noopener" aria-label="WhatsApp-a yazın"><svg class="ico ico-fill"><use href="#i-wa"/></svg></a>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(() => {
+  const header = document.getElementById('header');
+  const onScroll = () => header.classList.toggle('scrolled', scrollY > 30);
+  addEventListener('scroll', onScroll, {passive:true}); onScroll();
+
+  const nav = document.getElementById('nav');
+  document.getElementById('burger').addEventListener('click', () => nav.classList.toggle('open'));
+  nav.querySelectorAll('a').forEach(a => a.addEventListener('click', () => nav.classList.remove('open')));
+
+  // slider
+  const slides = document.querySelectorAll('.slide');
+  const bgs = document.querySelectorAll('.hero-bg img');
+  const vnav = document.getElementById('vnav');
+  const btns = vnav.querySelectorAll('button');
+  const DUR = 6500; let cur = 0, t;
+  vnav.style.setProperty('--dur', DUR + 'ms');
+  const go = i => {
+    cur = (i + slides.length) % slides.length;
+    slides.forEach((s, k) => s.classList.toggle('is-active', k === cur));
+    bgs.forEach((s, k) => s.classList.toggle('is-active', k === cur));
+    btns.forEach((b, k) => { b.classList.remove('is-active'); void b.offsetWidth; if (k === cur) b.classList.add('is-active'); });
+    clearTimeout(t); t = setTimeout(() => go(cur + 1), DUR);
+  };
+  btns.forEach((b, k) => b.addEventListener('click', () => go(k)));
+  go(0);
+
+  // seamless loops
+  const clone = n => { const c = n.cloneNode(true); c.setAttribute('aria-hidden', 'true'); c.tabIndex = -1; return c; };
+  // repeat items until one group is wider than the screen, then double it for a seamless -50% loop
+  const loop = el => { const orig = [...el.children]; for (let i = 0; el.scrollWidth < innerWidth + 200 && i < 12; i++) orig.forEach(n => el.appendChild(clone(n))); [...el.children].forEach(n => el.appendChild(clone(n))); };
+  loop(document.getElementById('ticker'));
+  document.querySelectorAll('[data-loop]').forEach(loop);
+
+  // demo forms
+  const toast = document.getElementById('toast');
+  const say = m => { toast.textContent = m; toast.classList.add('show'); clearTimeout(say.t); say.t = setTimeout(() => toast.classList.remove('show'), 3200); };
+  document.querySelectorAll('form[data-demo]').forEach(f => f.addEventListener('submit', e => {
+    e.preventDefault();
+    const code = f.querySelector('[name=kod]');
+    if (code && !code.value.trim()) { f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake'); code.focus(); return; }
+    say((window.i18n ? i18n.t : s => s)('Prototip: forma PHP versiyasında işləyəcək.'));
+  }));
+
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold:.12});
+  document.querySelectorAll('.reveal').forEach((el, i) => { el.style.transitionDelay = (i % 3) * 80 + 'ms'; io.observe(el); });
+})();
+</script>
+<script src="i18n.js"></script>
+</body>
+</html>

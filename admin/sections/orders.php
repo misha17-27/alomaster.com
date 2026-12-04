@@ -1,0 +1,401 @@
+<?php
+/* Orders with tracking codes: list, create/edit, view with status history, receipt print. */
+
+function order_with_customer(int $id): ?array
+{
+    return row('SELECT o.*, c.name AS cname, c.phone AS cphone FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = ?', [$id]);
+}
+
+function log_status(int $orderId, string $status, string $note = ''): void
+{
+    insert('order_logs', ['order_id' => $orderId, 'status' => $status, 'note' => $note, 'admin_id' => current_admin()['id'] ?? 0, 'created_at' => now()]);
+}
+
+function tracking_link(string $code): string
+{
+    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    return $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'alomaster.com') . url('izleme.php?kod=' . rawurlencode($code));
+}
+
+function order_wa_text(array $o): string
+{
+    $tpl = setting('wa_order_text', "Salam, {name}! {device} cihazınız ALOMaster.com servisinə qəbul edildi.\nİzləmə kodu: {code}\nStatus: {status}\nOnlayn izləmək üçün: {link}");
+    return strtr($tpl, [
+        '{name}' => (string) $o['cname'], '{device}' => (string) $o['device'], '{code}' => (string) $o['code'],
+        '{status}' => status_label($o['status'], 'az'), '{link}' => tracking_link((string) $o['code']),
+        '{cost}' => $o['total_cost'] !== null && $o['total_cost'] !== '' ? money($o['total_cost']) : '',
+    ]);
+}
+
+function status_options(): array
+{
+    $o = [];
+    foreach (order_statuses() as $k => $s) $o[$k] = $s[admin_lang()] ?? $s['az'];
+    return $o;
+}
+
+/* ---------- POST actions ---------- */
+
+if (is_post() && $action === 'save') {
+    $old = $id ? row('SELECT * FROM orders WHERE id = ?', [$id]) : null;
+    $name = str_cut(post('customer_name'), 190);
+    $phone = str_cut(post('customer_phone'), 60);
+    $code = normalize_code(post('code'));
+    $status = in_array(post('status'), ORDER_STATUSES, true) ? post('status') : 'received';
+    $errors = [];
+
+    if ($name === '') $errors[] = __('Укажите имя клиента.');
+    if (normalize_phone($phone) === '') $errors[] = __('Укажите телефон клиента.');
+    if (post('device') === '') $errors[] = __('Укажите марку и модель устройства.');
+    if ($code === '') $code = $old['code'] ?? generate_order_code();
+    if (val('SELECT COUNT(*) FROM orders WHERE code = ? AND id <> ?', [$code, $id])) $errors[] = __('Код :c уже используется.', ['c' => $code]);
+    $cost = str_replace([' ', ','], ['', '.'], post('total_cost'));
+    if ($cost !== '' && !is_numeric($cost)) $errors[] = __('Стоимость должна быть числом.');
+    foreach (['received_at', 'delivered_at'] as $df) {
+        if (post($df) !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', post($df))) $errors[] = __('Неверная дата.');
+    }
+
+    if ($errors) {
+        foreach (array_unique($errors) as $er) flash('error', $er);
+        $_SESSION['_old'] = array_diff_key($_POST, ['_csrf' => 1]);
+        back_to('orders', ['action' => $id ? 'edit' : 'new', 'id' => $id ?: null]);
+    }
+
+    // customer: the one picked in the form if the phone still matches, otherwise found/created by phone
+    $cid = (int) post('customer_id');
+    $picked = $cid ? row('SELECT * FROM customers WHERE id = ?', [$cid]) : null;
+    if ($picked && $picked['phone_norm'] === normalize_phone($phone)) {
+        if ($picked['name'] !== $name || $picked['phone'] !== $phone) update('customers', ['name' => $name, 'phone' => $phone, 'updated_at' => now()], $cid);
+    } else {
+        $cid = find_or_create_customer($name, $phone);
+    }
+
+    $data = [
+        'code' => $code, 'customer_id' => $cid,
+        'device' => str_cut(post('device'), 250),
+        'received_at' => post('received_at') ?: date('Y-m-d'),
+        'problem' => str_cut(post('problem'), 5000),
+        'services_done' => str_cut(post('services_done'), 5000),
+        'parts_replaced' => str_cut(post('parts_replaced'), 5000),
+        'total_cost' => $cost === '' ? null : number_format((float) $cost, 2, '.', ''),
+        'delivered_at' => post('delivered_at') ?: ($status === 'delivered' ? date('Y-m-d') : null),
+        'status' => $status,
+        'wait_reason' => $status === 'waiting' ? str_cut(post('wait_reason'), 2000) : '',
+        'admin_note' => str_cut(post('admin_note'), 5000),
+        'updated_at' => now(),
+    ];
+    if ($old) {
+        update('orders', $data, $id);
+        if ($old['status'] !== $status) log_status($id, $status, $data['wait_reason']);
+        flash('success', __('Заказ :c сохранён.', ['c' => $code]));
+    } else {
+        $data['created_at'] = now();
+        $id = insert('orders', $data);
+        log_status($id, $status, $data['wait_reason']);
+        $reqId = (int) post('from_request');
+        if ($reqId) q("UPDATE price_requests SET order_id = ?, status = 'done' WHERE id = ?", [$id, $reqId]);
+        flash('success', __('Заказ создан. Код отслеживания: :c', ['c' => $code]));
+    }
+    back_to('orders', ['action' => 'view', 'id' => $id]);
+}
+
+if (is_post() && $action === 'status' && $id) {
+    $o = row('SELECT * FROM orders WHERE id = ?', [$id]);
+    $status = post('status');
+    if ($o && in_array($status, ORDER_STATUSES, true)) {
+        $reason = $status === 'waiting' ? str_cut(post('wait_reason'), 2000) : '';
+        $upd = ['status' => $status, 'wait_reason' => $reason, 'updated_at' => now()];
+        if ($status === 'delivered' && !$o['delivered_at']) $upd['delivered_at'] = date('Y-m-d');
+        update('orders', $upd, $id);
+        log_status($id, $status, trim($reason . (post('note') !== '' ? ($reason ? ' — ' : '') . str_cut(post('note'), 1000) : '')));
+        flash('success', __('Статус обновлён.'));
+    }
+    back_to('orders', ['action' => 'view', 'id' => $id]);
+}
+
+if (is_post() && $action === 'delete' && $id) {
+    q('DELETE FROM order_logs WHERE order_id = ?', [$id]);
+    q('UPDATE price_requests SET order_id = 0 WHERE order_id = ?', [$id]);
+    delete_row('orders', $id);
+    flash('success', __('Заказ удалён.'));
+    back_to('orders');
+}
+
+/* ---------- print receipt ---------- */
+
+if ($action === 'print' && $id && ($o = order_with_customer($id))) {
+    ?><!DOCTYPE html>
+<html lang="az"><head><meta charset="UTF-8"><title><?= e($o['code']) ?></title>
+<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/admin.css?v=<?= @filemtime(dirname(__DIR__) . '/assets/admin.css') ?>">
+</head><body class="print-page" onload="window.print()">
+<div class="receipt">
+  <div class="rc-head">
+    <div class="rc-logo"><span class="lg-a">alo</span><span class="lg-m">master</span><span class="lg-c">.com</span></div>
+    <div class="rc-contacts"><?= e(setting('phone')) ?><br><?= e(setting('email')) ?><br><?= e(setting('hours')) ?></div>
+  </div>
+  <h1>Təhvil-təslim aktı / Акт приёма</h1>
+  <div class="rc-code"><span>İzləmə kodu</span><b><?= e($o['code']) ?></b></div>
+  <table class="rc-table">
+    <tr><th>Müştəri</th><td><?= e($o['cname']) ?></td></tr>
+    <tr><th>Telefon</th><td><?= e($o['cphone']) ?></td></tr>
+    <tr><th>Texnika (marka, model)</th><td><?= e($o['device']) ?></td></tr>
+    <tr><th>Qəbul tarixi</th><td><?= e(fmt_date($o['received_at'])) ?></td></tr>
+    <tr><th>Problem</th><td><?= nl2br(e($o['problem'])) ?></td></tr>
+    <?php if ($o['services_done']): ?><tr><th>Göstərilən xidmətlər</th><td><?= nl2br(e($o['services_done'])) ?></td></tr><?php endif; ?>
+    <?php if ($o['parts_replaced']): ?><tr><th>Dəyişdirilən detallar</th><td><?= nl2br(e($o['parts_replaced'])) ?></td></tr><?php endif; ?>
+    <?php if ($o['total_cost'] !== null && $o['total_cost'] !== ''): ?><tr><th>Ümumi xərc</th><td><?= e(money($o['total_cost'])) ?></td></tr><?php endif; ?>
+    <tr><th>Status</th><td><?= e(status_label($o['status'], 'az')) ?></td></tr>
+  </table>
+  <p class="rc-note">Cihazınızın statusunu istənilən an onlayn izləyin: <b><?= e(tracking_link($o['code'])) ?></b></p>
+  <div class="rc-sign"><div>Təhvil verdi (müştəri)<span></span></div><div>Qəbul etdi (servis)<span></span></div></div>
+</div>
+</body></html>
+<?php
+    exit;
+}
+
+/* ---------- view ---------- */
+
+if ($action === 'view' && $id) {
+    $o = order_with_customer($id);
+    if (!$o) { flash('error', __('Заказ не найден.')); back_to('orders'); }
+    $logs = rows('SELECT l.*, a.name AS aname FROM order_logs l LEFT JOIN admins a ON a.id = l.admin_id WHERE l.order_id = ? ORDER BY l.id DESC', [$id]);
+    $other = (int) val('SELECT COUNT(*) FROM orders WHERE customer_id = ? AND id <> ?', [$o['customer_id'], $id]);
+    $link = tracking_link($o['code']);
+    $wa = wa_link($o['cphone'], order_wa_text($o));
+
+    admin_header(__('Заказ') . ' ' . $o['code'],
+        btn(aurl('orders'), __('К списку'), 'back')
+        . btn(aurl('orders', ['action' => 'print', 'id' => $id]), __('Печать акта'), 'print', 'btn-ghost', 'target="_blank"')
+        . ($wa ? btn($wa, __('Отправить клиенту в WhatsApp'), 'wa', 'btn-wa', 'target="_blank" rel="noopener"') : '')
+        . btn(aurl('orders', ['action' => 'edit', 'id' => $id]), __('Редактировать'), 'edit', 'btn-primary'),
+        status_badge($o['status']) . ' <span class="muted">' . e(__('Обновлён')) . ' ' . e(fmt_date($o['updated_at'], true)) . '</span>');
+    ?>
+    <div class="grid-main">
+      <div class="stack">
+        <section class="card">
+          <div class="card-head"><h2><?= e(__('Детали ремонта')) ?></h2></div>
+          <dl class="details">
+            <div><dt><?= e(__('Устройство (марка, модель)')) ?></dt><dd><b><?= e($o['device']) ?></b></dd></div>
+            <div><dt><?= e(__('Дата приёма')) ?></dt><dd><?= e(fmt_date($o['received_at'])) ?></dd></div>
+            <div><dt><?= e(__('Дата выдачи')) ?></dt><dd><?= e(fmt_date($o['delivered_at'])) ?></dd></div>
+            <div><dt><?= e(__('Общая стоимость')) ?></dt><dd><b><?= e(money($o['total_cost'])) ?></b></dd></div>
+            <div class="full"><dt><?= e(__('Проблема')) ?></dt><dd><?= nl2br(e($o['problem'] ?: '—')) ?></dd></div>
+            <div class="full"><dt><?= e(__('Выполненные работы')) ?></dt><dd><?= nl2br(e($o['services_done'] ?: '—')) ?></dd></div>
+            <div class="full"><dt><?= e(__('Заменённые детали')) ?></dt><dd><?= nl2br(e($o['parts_replaced'] ?: '—')) ?></dd></div>
+            <?php if ($o['status'] === 'waiting' && $o['wait_reason']): ?>
+              <div class="full"><dt><?= e(__('Причина ожидания')) ?></dt><dd class="callout callout-violet"><?= nl2br(e($o['wait_reason'])) ?></dd></div>
+            <?php endif; ?>
+            <?php if ($o['admin_note']): ?>
+              <div class="full"><dt><?= e(__('Внутренняя заметка')) ?></dt><dd class="callout"><?= nl2br(e($o['admin_note'])) ?></dd></div>
+            <?php endif; ?>
+          </dl>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2><?= e(__('Ссылка для клиента')) ?></h2></div>
+          <div class="copy-row">
+            <input type="text" readonly value="<?= e($link) ?>" id="trk-link">
+            <button type="button" class="btn btn-ghost" data-copy="#trk-link"><?= icon('copy') ?><span><?= e(__('Копировать')) ?></span></button>
+          </div>
+          <p class="hint"><?= e(__('Клиент вводит код :c на сайте и видит статус, работы, детали и стоимость. Внутренняя заметка клиенту не показывается.', ['c' => $o['code']])) ?></p>
+        </section>
+      </div>
+
+      <div class="stack">
+        <section class="card">
+          <div class="card-head"><h2><?= e(__('Клиент')) ?></h2></div>
+          <div class="person">
+            <span class="avatar avatar-lg"><?= e(mb_strtoupper(mb_substr($o['cname'] ?: '?', 0, 1))) ?></span>
+            <div><b><?= e($o['cname'] ?: '—') ?></b><a href="<?= e(tel_href($o['cphone'])) ?>"><?= e($o['cphone']) ?></a></div>
+          </div>
+          <div class="btn-row">
+            <?= btn(aurl('customers', ['action' => 'view', 'id' => $o['customer_id']]), $other ? __('Все заказы клиента (:n)', ['n' => $other + 1]) : __('Карточка клиента'), 'customers', 'btn-ghost btn-sm') ?>
+            <?php if ($p = tel_href($o['cphone'])): ?><?= btn($p, __('Позвонить'), 'phone', 'btn-ghost btn-sm') ?><?php endif; ?>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2><?= e(__('Изменить статус')) ?></h2></div>
+          <form method="post" action="<?= e(aurl('orders', ['action' => 'status', 'id' => $id])) ?>" class="form">
+            <?= csrf_field() ?>
+            <?= field_select('status', __('Новый статус'), status_options(), $o['status'], ['data-status-select' => true]) ?>
+            <div data-wait-box <?= $o['status'] === 'waiting' ? '' : 'hidden' ?>>
+              <?= field_textarea('wait_reason', __('Причина ожидания (видна клиенту)'), $o['wait_reason'], ['rows' => 2, 'placeholder' => __('Например: ожидаем поставку детали')]) ?>
+            </div>
+            <?= field_text('note', __('Комментарий в историю (необязательно)'), '') ?>
+            <button class="btn btn-primary btn-block" type="submit"><?= icon('check') ?><span><?= e(__('Обновить статус')) ?></span></button>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card-head"><h2><?= e(__('История статусов')) ?></h2></div>
+          <ol class="timeline">
+            <?php foreach ($logs as $l): $c = order_statuses()[$l['status']]['color'] ?? 'gray'; ?>
+              <li class="tl-<?= e($c) ?>">
+                <b><?= e(status_label($l['status'], admin_lang())) ?></b>
+                <?php if ($l['note']): ?><p><?= e($l['note']) ?></p><?php endif; ?>
+                <small><?= e(fmt_date($l['created_at'], true)) ?><?= $l['aname'] ? ' · ' . e($l['aname']) : '' ?></small>
+              </li>
+            <?php endforeach; ?>
+          </ol>
+        </section>
+
+        <?= post_btn(aurl('orders', ['action' => 'delete', 'id' => $id]), __('Удалить заказ'), 'trash', 'btn-ghost btn-danger btn-block', __('Удалить заказ :c вместе с историей?', ['c' => $o['code']])) ?>
+      </div>
+    </div>
+    <?php
+    admin_footer();
+    return;
+}
+
+/* ---------- form ---------- */
+
+if ($action === 'new' || ($action === 'edit' && $id)) {
+    $o = $id ? order_with_customer($id) : null;
+    if ($action === 'edit' && !$o) { flash('error', __('Заказ не найден.')); back_to('orders'); }
+    $v = $o ? $o + ['customer_name' => $o['cname'], 'customer_phone' => $o['cphone']] : [
+        'code' => generate_order_code(), 'received_at' => date('Y-m-d'), 'status' => 'received',
+    ];
+    if (!$o && ($rid = (int) ($_GET['from_request'] ?? 0)) && ($rq = row('SELECT * FROM price_requests WHERE id = ?', [$rid]))) {
+        $v += ['customer_name' => $rq['name'], 'customer_phone' => $rq['phone'], 'device' => $rq['device'],
+            'problem' => trim($rq['problem'] . ($rq['message'] ? "\n\n" . $rq['message'] : '')), 'from_request' => $rid];
+    }
+    if (!$o && ($cid = (int) ($_GET['customer'] ?? 0)) && ($c = row('SELECT * FROM customers WHERE id = ?', [$cid]))) {
+        $v += ['customer_id' => $cid, 'customer_name' => $c['name'], 'customer_phone' => $c['phone']];
+    }
+    if (!empty($_SESSION['_old'])) { $v = array_merge($v, $_SESSION['_old']); unset($_SESSION['_old']); }
+
+    admin_header($o ? __('Редактировать заказ :c', ['c' => $o['code']]) : __('Новый заказ'),
+        btn($o ? aurl('orders', ['action' => 'view', 'id' => $id]) : aurl('orders'), __('Назад'), 'back'));
+    ?>
+    <form method="post" action="<?= e(aurl('orders', ['action' => 'save', 'id' => $id ?: null])) ?>" class="form form-cols" data-dirty autocomplete="off">
+      <?= csrf_field() ?>
+      <input type="hidden" name="customer_id" value="<?= e($v['customer_id'] ?? '') ?>" data-customer-id>
+      <?php if (!empty($v['from_request'])): ?><input type="hidden" name="from_request" value="<?= (int) $v['from_request'] ?>"><?php endif; ?>
+      <div class="form-main stack">
+        <section class="card">
+          <div class="card-head"><h2><?= e(__('Клиент')) ?></h2><span class="hint-inline"><?= e(__('Начните вводить имя или телефон — найдём клиента в базе')) ?></span></div>
+          <div class="cols-2">
+            <div class="ac-wrap">
+              <?= field_text('customer_name', __('Имя клиента'), $v['customer_name'] ?? '', ['required' => true, 'data-ac' => 'name']) ?>
+              <div class="ac-list" hidden></div>
+            </div>
+            <div class="ac-wrap">
+              <?= field_text('customer_phone', __('Телефон клиента'), $v['customer_phone'] ?? '', ['required' => true, 'type' => 'tel', 'placeholder' => '050 123 45 67', 'data-ac' => 'phone']) ?>
+              <div class="ac-list" hidden></div>
+            </div>
+          </div>
+        </section>
+        <section class="card">
+          <div class="card-head"><h2><?= e(__('Устройство и ремонт')) ?></h2></div>
+          <?= field_text('device', __('Марка и модель устройства'), $v['device'] ?? '', ['required' => true, 'placeholder' => 'HP Pavilion 15']) ?>
+          <?= field_textarea('problem', __('Проблема'), $v['problem'] ?? '', ['rows' => 3]) ?>
+          <?= field_textarea('services_done', __('Выполненные работы'), $v['services_done'] ?? '', ['rows' => 3]) ?>
+          <?= field_textarea('parts_replaced', __('Заменённые детали'), $v['parts_replaced'] ?? '', ['rows' => 2]) ?>
+          <?= field_textarea('admin_note', __('Внутренняя заметка (клиент не видит)'), $v['admin_note'] ?? '', ['rows' => 2]) ?>
+        </section>
+      </div>
+      <aside class="form-side">
+        <section class="card">
+          <?= field_text('code', __('Код отслеживания'), $v['code'] ?? '', ['class' => 'mono'], e(__('Создаётся автоматически, можно изменить.'))) ?>
+          <?= field_select('status', __('Статус'), status_options(), $v['status'] ?? 'received', ['data-status-select' => true]) ?>
+          <div data-wait-box <?= ($v['status'] ?? '') === 'waiting' ? '' : 'hidden' ?>>
+            <?= field_textarea('wait_reason', __('Причина ожидания (видна клиенту)'), $v['wait_reason'] ?? '', ['rows' => 2]) ?>
+          </div>
+          <div class="cols-2">
+            <?= field_text('received_at', __('Дата приёма'), $v['received_at'] ?? '', ['type' => 'date']) ?>
+            <?= field_text('delivered_at', __('Дата выдачи'), $v['delivered_at'] ?? '', ['type' => 'date']) ?>
+          </div>
+          <?= field_text('total_cost', __('Общая стоимость, ₼'), $v['total_cost'] ?? '', ['inputmode' => 'decimal', 'placeholder' => '0.00']) ?>
+        </section>
+        <div class="form-bar">
+          <button class="btn btn-primary" type="submit"><?= icon('check') ?><span><?= e($o ? __('Сохранить') : __('Создать заказ')) ?></span></button>
+        </div>
+      </aside>
+    </form>
+    <?php
+    admin_footer();
+    return;
+}
+
+/* ---------- list ---------- */
+
+$statusF = (string) ($_GET['status'] ?? '');
+$search = trim((string) ($_GET['q'] ?? ''));
+$where = [];
+$params = [];
+if ($statusF === 'active') {
+    $where[] = "o.status IN ('received','repair','waiting')";
+} elseif (in_array($statusF, ORDER_STATUSES, true)) {
+    $where[] = 'o.status = ?';
+    $params[] = $statusF;
+}
+if ($search !== '') {
+    $like = like($search);
+    $digits = preg_replace('/\D+/', '', $search);
+    $w = "(o.code LIKE ? ESCAPE '!' OR o.device LIKE ? ESCAPE '!' OR c.name LIKE ? ESCAPE '!' OR c.phone LIKE ? ESCAPE '!'";
+    array_push($params, $like, $like, $like, $like);
+    if (strlen($digits) >= 3) {
+        $w .= ' OR c.phone_norm LIKE ?';
+        $params[] = '%' . (strlen($digits) >= 9 ? substr(normalize_phone($digits), -9) : $digits) . '%';
+    }
+    $where[] = $w . ')';
+}
+$sqlWhere = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+$total = (int) val("SELECT COUNT(*) FROM orders o LEFT JOIN customers c ON c.id = o.customer_id $sqlWhere", $params);
+$p = paginate($total, 25);
+$list = rows("SELECT o.*, c.name AS cname, c.phone AS cphone FROM orders o LEFT JOIN customers c ON c.id = o.customer_id $sqlWhere ORDER BY o.id DESC LIMIT {$p['per']} OFFSET {$p['offset']}", $params);
+
+$counts = ['' => (int) val('SELECT COUNT(*) FROM orders')];
+foreach (rows('SELECT status, COUNT(*) n FROM orders GROUP BY status') as $r) $counts[$r['status']] = (int) $r['n'];
+$counts['active'] = ($counts['received'] ?? 0) + ($counts['repair'] ?? 0) + ($counts['waiting'] ?? 0);
+
+// exact code match -> open the order straight away
+if ($search !== '' && $total === 1 && strcasecmp($list[0]['code'], normalize_code($search)) === 0) back_to('orders', ['action' => 'view', 'id' => $list[0]['id']]);
+
+admin_header(__('Заказы (трекинг)'), btn(aurl('orders', ['action' => 'new']), __('Новый заказ'), 'plus', 'btn-primary'),
+    e(__('Каждый заказ получает код отслеживания, по которому клиент видит статус ремонта на сайте.')));
+?>
+<div class="tabs">
+  <?php
+  $tabs = ['' => __('Все'), 'active' => __('В работе')] + status_options();
+  foreach ($tabs as $k => $label): ?>
+    <a href="<?= e(qs(['status' => $k ?: null, 'page' => null])) ?>" class="<?= $statusF === (string) $k ? 'on' : '' ?>"><?= e($label) ?> <b><?= $counts[$k] ?? 0 ?></b></a>
+  <?php endforeach; ?>
+</div>
+<section class="card">
+  <form class="filter-bar" method="get">
+    <input type="hidden" name="section" value="orders">
+    <?php if ($statusF): ?><input type="hidden" name="status" value="<?= e($statusF) ?>"><?php endif; ?>
+    <label class="search-input"><?= icon('search') ?><input type="search" name="q" value="<?= e($search) ?>" placeholder="<?= e(__('Код, клиент, телефон, устройство…')) ?>"></label>
+    <button class="btn btn-ghost" type="submit"><?= e(__('Найти')) ?></button>
+    <?php if ($search !== ''): ?><a class="link" href="<?= e(qs(['q' => null, 'page' => null])) ?>"><?= e(__('Сбросить')) ?></a><?php endif; ?>
+  </form>
+  <?php if (!$list): ?>
+    <?= empty_state($search !== '' || $statusF ? __('Ничего не найдено.') : __('Заказов пока нет.'), btn(aurl('orders', ['action' => 'new']), __('Новый заказ'), 'plus', 'btn-primary btn-sm')) ?>
+  <?php else: ?>
+  <div class="table-wrap"><table class="table">
+    <thead><tr>
+      <th><?= e(__('Код')) ?></th><th><?= e(__('Клиент')) ?></th><th><?= e(__('Устройство')) ?></th>
+      <th class="hide-md"><?= e(__('Проблема')) ?></th><th class="num"><?= e(__('Стоимость')) ?></th><th><?= e(__('Статус')) ?></th><th></th>
+    </tr></thead>
+    <tbody>
+    <?php foreach ($list as $o): $view = aurl('orders', ['action' => 'view', 'id' => $o['id']]); ?>
+      <tr data-href="<?= e($view) ?>">
+        <td><a class="code" href="<?= e($view) ?>"><?= e($o['code']) ?></a><small><?= e(fmt_date($o['received_at'])) ?></small></td>
+        <td><a href="<?= e(aurl('customers', ['action' => 'view', 'id' => $o['customer_id']])) ?>"><?= e($o['cname'] ?: '—') ?></a><small><?= e($o['cphone']) ?></small></td>
+        <td><?= e(excerpt($o['device'], 40)) ?></td>
+        <td class="hide-md muted"><?= e(excerpt($o['problem'], 60)) ?></td>
+        <td class="num"><?= e(money($o['total_cost'])) ?></td>
+        <td><?= status_badge($o['status']) ?></td>
+        <td class="row-actions"><?= btn(aurl('orders', ['action' => 'edit', 'id' => $o['id']]), __('Изменить'), 'edit', 'btn-ghost btn-sm btn-icon') ?></td>
+      </tr>
+    <?php endforeach; ?>
+    </tbody>
+  </table></div>
+  <?= pagination($p) ?>
+  <?php endif; ?>
+</section>
+<?php admin_footer();

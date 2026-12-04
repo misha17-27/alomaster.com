@@ -1,0 +1,14 @@
+# ALOMaster.com
+Options -Indexes
+AddDefaultCharset UTF-8
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  # internal folders and files are never served directly
+  RewriteRule ^(app|storage)(/|$) - [F,L]
+  RewriteRule ^(config\.php|config\.sample\.php|README\.md|\.git.*|.*\.docx)$ - [F,L]
+</IfModule>
+
+<FilesMatch "^(config\.php|config\.sample\.php)$">
+  Require all denied
+</FilesMatch>

@@ -36,16 +36,17 @@ if ($data['name'] === '' || strlen(normalize_phone($data['phone'])) < 7 || ($dat
     respond(false, t('form.err', $lang), 422);
 }
 if (rate_limited('price', 5, 10)) respond(false, t('form.limit', $lang), 429);
+// Cloudflare Turnstile, when it is switched on in Admin → Security
+if (!verify_turnstile(post('cf-turnstile-response'))) respond(false, t('form.captcha', $lang), 422);
 
 $id = insert('price_requests', $data + ['lang' => $lang, 'status' => 'new', 'admin_note' => '', 'ip' => client_ip(), 'order_id' => 0, 'created_at' => now()]);
 
-// optional e-mail notification
+// e-mail notification (Admin → Mail (SMTP)); the request is saved even if the letter is not sent
 $to = setting('notify_email');
-if ($to && filter_var($to, FILTER_VALIDATE_EMAIL) && function_exists('mail')) {
-    $body = "Yeni qiymət sorğusu #$id\n\nAd: {$data['name']}\nTelefon: {$data['phone']}\nTexnika: {$data['device']}\nProblem: {$data['problem']}\nMətn: {$data['message']}\nDil: $lang\n";
-    $host = preg_replace('/[^a-z0-9.-]/i', '', (string) ($_SERVER['HTTP_HOST'] ?? 'alomaster.com'));
-    $headers = "From: ALOMaster.com <no-reply@$host>\r\nContent-Type: text/plain; charset=UTF-8";
-    @mail($to, '=?UTF-8?B?' . base64_encode("Qiymət sorğusu #$id — {$data['name']}") . '?=', $body, $headers);
+if ($to && filter_var($to, FILTER_VALIDATE_EMAIL)) {
+    $body = "Yeni qiymət sorğusu #$id\n\nAd: {$data['name']}\nTelefon: {$data['phone']}\nTexnika: {$data['device']}\nProblem: {$data['problem']}\nMətn: {$data['message']}\nDil: $lang\n\n"
+        . site_origin() . url('admin/index.php?section=requests&action=view&id=' . $id) . "\n";
+    send_mail($to, "Qiymət sorğusu #$id — {$data['name']}", $body);
 }
 
 respond(true, t('form.ok', $lang));

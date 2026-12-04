@@ -12,18 +12,36 @@
     onScroll();
   }
 
-  /* mobile menu */
-  const nav = $('#nav');
+  /* mobile menu: a full-screen panel (#mnav) opened by the burger */
+  const mnav = $('#mnav');
   const burger = $('#burger');
-  if (nav && burger) {
+  if (mnav && burger) {
+    const panel = $('.mnav-panel', mnav);
+    const lang = $('.mlang', mnav);
+    const isOpen = () => mnav.classList.contains('open');
     const setOpen = open => {
-      nav.classList.toggle('open', open);
+      if (open === isOpen()) return;
+      mnav.classList.toggle('open', open);
+      mnav.inert = !open;
+      document.body.classList.toggle('menu-open', open);
       burger.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) $('.mnav-close', mnav).focus({ preventScroll: true });
+      else {
+        if (lang) lang.open = false;
+        if (mnav.contains(document.activeElement)) burger.focus({ preventScroll: true });
+      }
     };
-    burger.addEventListener('click', e => { e.stopPropagation(); setOpen(!nav.classList.contains('open')); });
-    $$('a', nav).forEach(a => a.addEventListener('click', () => setOpen(false)));
-    document.addEventListener('click', e => { if (nav.classList.contains('open') && !nav.contains(e.target)) setOpen(false); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
+    burger.addEventListener('click', () => setOpen(true));
+    $$('[data-close-menu]', mnav).forEach(b => b.addEventListener('click', () => setOpen(false)));
+    // links close the menu (the price link then opens its dialog)
+    $$('.mnav-links a, .mnav-foot a', mnav).forEach(a => a.addEventListener('click', () => setOpen(false)));
+    // a click on the dark area next to the panel (tablets)
+    mnav.addEventListener('click', e => { if (!panel.contains(e.target)) setOpen(false); });
+    if (lang) document.addEventListener('click', e => { if (lang.open && !lang.contains(e.target)) lang.open = false; });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || !isOpen()) return;
+      if (lang && lang.open) { lang.open = false; $('summary', lang).focus(); } else setOpen(false);
+    });
     matchMedia('(min-width:1200px)').addEventListener?.('change', ev => { if (ev.matches) setOpen(false); });
   }
 
@@ -112,6 +130,19 @@
     [...el.children].forEach(n => el.appendChild(clone(n)));
   });
 
+  /* Cloudflare Turnstile on the price forms (when it is switched on in the admin).
+     A widget is drawn the first time its form is visible: inline forms at once, the dialog when it opens. */
+  const tsDraw = box => {
+    if (!T.ts || !window.turnstile || box.dataset.wid || !box.offsetParent) return;
+    box.dataset.wid = window.turnstile.render(box, { sitekey: T.ts, theme: 'light' });
+  };
+  const tsReset = form => {
+    const box = $('[data-ts]', form);
+    if (box && box.dataset.wid && window.turnstile) window.turnstile.reset(box.dataset.wid);
+  };
+  T.tsDraw = () => $$('[data-ts]').forEach(tsDraw);
+  if (T.tsOn || window.turnstile) T.tsDraw();
+
   /* price request dialog */
   const modal = $('#priceModal');
   const canDialog = modal && typeof modal.showModal === 'function';
@@ -123,6 +154,8 @@
       const problem = form && form.elements.problem;
       if (svc && problem && !problem.value.trim()) problem.value = svc;
       modal.showModal();
+      const ts = $('[data-ts]', modal);
+      if (ts) tsDraw(ts);
       const first = form && [...form.elements].find(f => f.name && f.type !== 'hidden' && !f.closest('.hp') && !f.value);
       first && setTimeout(() => first.focus(), 50);
     }));
@@ -169,6 +202,7 @@
       } finally {
         btn.disabled = false;
         if (label) label.textContent = original;
+        tsReset(form); // a Turnstile answer is good for one sending only
       }
     });
   });

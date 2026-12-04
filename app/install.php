@@ -40,7 +40,7 @@ function run_install(string $email, string $password, string $name): array
     create_schema();
     seed_all();
     if ((int) val('SELECT COUNT(*) FROM admins') === 0) {
-        insert('admins', ['email' => mb_strtolower($email), 'name' => $name ?: 'Admin', 'password_hash' => password_hash($password, PASSWORD_DEFAULT), 'created_at' => now()]);
+        insert('admins', ['email' => mb_strtolower($email), 'name' => $name ?: 'Admin', 'password_hash' => password_hash($password, PASSWORD_DEFAULT), 'role' => 'admin', 'created_at' => now()]);
     }
     file_put_contents(ROOT . '/storage/installed.lock', date('c'));
     return [];

@@ -1,7 +1,7 @@
 <?php
 /* Site settings: contacts, WhatsApp, social links, branding, orders, custom code. */
 
-$text = ['site_name', 'phone', 'phone2', 'whatsapp', 'email', 'hours', 'instagram', 'facebook', 'tiktok', 'youtube', 'telegram', 'linkedin', 'order_prefix', 'notify_email'];
+$text = ['site_name', 'phone', 'phone2', 'whatsapp', 'email', 'hours', 'instagram', 'facebook', 'tiktok', 'youtube', 'telegram', 'linkedin', 'order_prefix'];
 $areas = ['wa_text_az', 'wa_text_en', 'wa_text_ru', 'address_az', 'address_en', 'address_ru', 'wa_order_text', 'map_embed', 'head_code', 'body_code'];
 $images = ['logo' => 'brand', 'logo_light' => 'brand', 'favicon' => 'brand', 'og_image' => 'brand', 'about_img1' => 'site', 'about_img2' => 'site'];
 $links = ['instagram', 'facebook', 'tiktok', 'youtube', 'telegram', 'linkedin'];
@@ -9,7 +9,6 @@ $links = ['instagram', 'facebook', 'tiktok', 'youtube', 'telegram', 'linkedin'];
 if (is_post() && $action === 'save') {
     $errors = [];
     if (post('email') !== '' && !filter_var(post('email'), FILTER_VALIDATE_EMAIL)) $errors[] = __('Неверный e-mail.');
-    if (post('notify_email') !== '' && !filter_var(post('notify_email'), FILTER_VALIDATE_EMAIL)) $errors[] = __('Неверный e-mail для уведомлений.');
     if (!$errors) {
         foreach ($text as $k) if (isset($_POST[$k])) setting_set($k, in_array($k, $links, true) ? safe_link(str_cut(post($k), 500)) : str_cut(post($k), 500));
         foreach ($areas as $k) if (isset($_POST[$k])) setting_set($k, str_cut((string) $_POST[$k], 20000));
@@ -82,14 +81,14 @@ admin_header(__('Настройки'), '', e(__('Контакты, WhatsApp, с�
       <?= field_image('about_img1', __('Большое фото'), $v('about_img1'), e(__('Примерно 1000×900 px.'))) ?>
       <?= field_image('about_img2', __('Маленькое фото'), $v('about_img2'), e(__('Квадрат, примерно 600×600 px.'))) ?>
     </div>
-    <p class="hint"><?= e(__('Заголовок и описание страниц для Google (title / description) — в разделе «Тексты сайта» → SEO.')) ?> <a class="link" href="<?= e(aurl('texts', ['grp' => 'meta'])) ?>"><?= e(__('Открыть')) ?> →</a></p>
+    <p class="hint"><?= e(__('Заголовок и описание каждой страницы для Google (title / description) — в разделе «Страницы».')) ?> <a class="link" href="<?= e(aurl('pages')) ?>"><?= e(__('Открыть')) ?> →</a></p>
   </section>
 
   <section class="card" data-pane="orders" hidden>
     <div class="cols-2">
       <?= field_text('order_prefix', __('Префикс кода отслеживания'), $v('order_prefix'), ['placeholder' => 'ALM-'], e(__('Код = префикс + 6 случайных цифр, например ALM-482913.'))) ?>
-      <?= field_text('notify_email', __('E-mail для уведомлений о новых запросах цены'), $v('notify_email'), ['type' => 'email'], e(__('Пусто — письма не отправляются.'))) ?>
     </div>
+    <p class="hint"><?= e(__('Куда приходят письма о новых запросах цены и через какой сервер — в разделе «Почта (SMTP)».')) ?> <a class="link" href="<?= e(aurl('mail')) ?>"><?= e(__('Открыть')) ?> →</a></p>
     <?= field_textarea('wa_order_text', __('Шаблон сообщения клиенту в WhatsApp'), $v('wa_order_text'), ['rows' => 5],
         e(__('Подстановки: {name} — имя, {device} — устройство, {code} — код, {status} — статус, {link} — ссылка отслеживания, {cost} — стоимость.'))) ?>
   </section>

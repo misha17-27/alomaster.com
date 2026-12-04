@@ -2,7 +2,8 @@
 /*
  * Languages.
  *  - Site content: az / en / ru. Texts live in the `texts` table, multilingual records use *_az/_en/_ru columns.
- *  - Admin UI: ru / az. Strings are written in Russian in the code: __('Сохранить'); app/admin/lang/az.php maps them to Azerbaijani.
+ *  - Admin UI: ru / az / en. Strings are written in Russian in the code: __('Сохранить'); app/admin/lang/az.php and en.php
+ *    map them to Azerbaijani and English (same keys in both files).
  */
 
 /* ---------- site ---------- */
@@ -61,19 +62,24 @@ function rich(string $s, string $class = 'hl'): string
 
 /* ---------- admin UI ---------- */
 
+/* Languages of the admin panel, in the order of its switcher; Russian is the source language of the code. */
+const ADMIN_LANGS = ['ru', 'az', 'en'];
+
 function admin_lang(): string
 {
     $l = $_SESSION['alang'] ?? $_COOKIE['alm_alang'] ?? 'ru';
-    return in_array($l, ['ru', 'az'], true) ? $l : 'ru';
+    return in_array($l, ADMIN_LANGS, true) ? $l : 'ru';
 }
 
 function __(string $ru, array $repl = []): string
 {
-    static $dict = null;
+    static $dicts = [];
     $s = $ru;
-    if (admin_lang() === 'az') {
-        $dict ??= is_file(APP_DIR . '/admin/lang/az.php') ? require APP_DIR . '/admin/lang/az.php' : [];
-        $s = $dict[$ru] ?? $ru;
+    $l = admin_lang();
+    if ($l !== 'ru') {
+        $file = APP_DIR . "/admin/lang/$l.php";
+        $dicts[$l] ??= is_file($file) ? require $file : [];
+        $s = $dicts[$l][$ru] ?? $ru;
     }
     foreach ($repl as $k => $v) $s = str_replace(':' . $k, (string) $v, $s);
     return $s;

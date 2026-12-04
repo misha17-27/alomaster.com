@@ -59,6 +59,17 @@ function seed_settings(): array
 Status: {status}
 Onlayn izləmək üçün: {link}",
         'notify_email'  => 'info@alomaster.com',
+        // Admin → Mail (SMTP): empty server = the hosting's mail() function
+        'smtp_host'      => '',
+        'smtp_port'      => '465',
+        'smtp_secure'    => 'ssl',
+        'smtp_user'      => '',
+        'smtp_pass'      => '',
+        'mail_from'      => '',
+        'mail_from_name' => 'ALOMaster.com',
+        // Admin → Security: Cloudflare Turnstile (empty = taken from config/config.php)
+        'turnstile_site'   => '',
+        'turnstile_secret' => '',
         'head_code'     => '',
         'body_code'     => '',
     ];
@@ -87,6 +98,7 @@ function seed_texts(): array
         'form.ok'       => ['Sorğunuz qəbul edildi! Tezliklə sizinlə əlaqə saxlayacağıq.', 'Your request has been received! We will contact you shortly.', 'Ваш запрос принят! Мы скоро свяжемся с вами.'],
         'form.err'      => ['Zəhmət olmasa adınızı, telefon nömrənizi və problemi yazın.', 'Please enter your name, phone number and the problem.', 'Пожалуйста, укажите имя, номер телефона и проблему.'],
         'form.limit'    => ['Çox sayda sorğu göndərildi. Bir az sonra yenidən cəhd edin.', 'Too many requests. Please try again a little later.', 'Слишком много запросов. Попробуйте чуть позже.'],
+        'form.captcha'  => ['Zəhmət olmasa, robot olmadığınızı təsdiqləyin və yenidən göndərin.', 'Please confirm that you are not a robot and send again.', 'Подтвердите, что вы не робот, и отправьте ещё раз.'],
         'trk.updated'   => ['Son yenilənmə', 'Last updated', 'Обновлено'],
         'trk.details'   => ['Təmir məlumatları', 'Repair details', 'Детали ремонта'],
         'trk.nfTitle'   => ['Sifariş tapılmadı', 'Order not found', 'Заказ не найден'],
@@ -146,23 +158,23 @@ function seed_texts(): array
 function text_groups(): array
 {
     return [
-        'meta'  => ['SEO (title / description)', 'SEO (title / description)'],
-        'top'   => ['Верхняя панель', 'Üst panel'],
-        'nav'   => ['Меню', 'Menyu'],
-        'cta'   => ['Кнопки и призывы', 'Düymələr və çağırışlar'],
-        'hero'  => ['Слайдер (подписи)', 'Slayder (yazılar)'],
-        'trk'   => ['Отслеживание', 'İzləmə'],
-        'st'    => ['Статусы', 'Statuslar'],
-        'about' => ['О нас', 'Haqqımızda'],
-        'dev'   => ['Устройства', 'Cihazlar'],
-        'svc'   => ['Блок «Услуги»', '«Xidmətlər» bölməsi'],
-        'svs'   => ['Бегущая строка услуг', 'Xidmətlər lenti'],
-        'prt'   => ['Партнёры', 'Əməkdaşlar'],
-        'price' => ['Запрос цены', 'Qiymət sorğusu'],
-        'form'  => ['Формы', 'Formalar'],
-        'pg'    => ['Внутренние страницы', 'Daxili səhifələr'],
-        'ft'    => ['Подвал (footer)', 'Footer'],
-        'alt'   => ['Подписи к изображениям (alt)', 'Şəkil alt mətnləri'],
+        'meta'  => ['SEO (title / description)', 'SEO (title / description)', 'SEO (title / description)'],
+        'top'   => ['Верхняя панель', 'Üst panel', 'Top bar'],
+        'nav'   => ['Меню', 'Menyu', 'Menu'],
+        'cta'   => ['Кнопки и призывы', 'Düymələr və çağırışlar', 'Buttons and calls to action'],
+        'hero'  => ['Слайдер (подписи)', 'Slayder (yazılar)', 'Slider (captions)'],
+        'trk'   => ['Отслеживание', 'İzləmə', 'Tracking'],
+        'st'    => ['Статусы', 'Statuslar', 'Statuses'],
+        'about' => ['О нас', 'Haqqımızda', 'About us'],
+        'dev'   => ['Устройства', 'Cihazlar', 'Devices'],
+        'svc'   => ['Блок «Услуги»', '«Xidmətlər» bölməsi', '“Services” block'],
+        'svs'   => ['Бегущая строка услуг', 'Xidmətlər lenti', 'Services ticker'],
+        'prt'   => ['Партнёры', 'Əməkdaşlar', 'Partners'],
+        'price' => ['Запрос цены', 'Qiymət sorğusu', 'Price request'],
+        'form'  => ['Формы', 'Formalar', 'Forms'],
+        'pg'    => ['Внутренние страницы', 'Daxili səhifələr', 'Inner pages'],
+        'ft'    => ['Подвал (footer)', 'Footer', 'Footer'],
+        'alt'   => ['Подписи к изображениям (alt)', 'Şəkil alt mətnləri', 'Image captions (alt)'],
     ];
 }
 
@@ -189,6 +201,8 @@ function seed_services(): array
 /* Adds settings and site texts that appeared in a newer version of the code. Existing values are never touched. */
 function seed_missing_keys(): void
 {
+    update_schema();
+
     $have = array_flip(array_column(rows('SELECT skey FROM settings'), 'skey'));
     foreach (seed_settings() as $k => $v) {
         if (!isset($have[$k])) insert('settings', ['skey' => $k, 'value' => $v]);

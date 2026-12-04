@@ -18,6 +18,6 @@ crud([
     'columns' => fn($r) => [
         '<span class="sort-icon">' . icon($r['icon'] ?: 's-diag') . '</span>',
         e($r['title_az']),
-        e($r['title_ru']) . ' · ' . e($r['slug']) . ($r['show_home'] ? '' : ' · ' . e(__('не на главной'))),
+        e($r['title_' . (admin_lang() === 'az' ? 'ru' : admin_lang())] ?: $r['title_az']) . ' · ' . e($r['slug']) . ($r['show_home'] ? '' : ' · ' . e(__('не на главной'))),
     ],
 ]);

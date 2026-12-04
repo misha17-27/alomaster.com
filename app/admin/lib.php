@@ -20,6 +20,10 @@ const ICONS = [
     'services'  => '<path d="m12 2 9 5-9 5-9-5 9-5z"/><path d="m3 12 9 5 9-5"/><path d="m3 17 9 5 9-5"/>',
     'partners'  => '<path d="M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z"/><path d="M16.7 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7"/><path d="M7 17h.01"/><path d="m11 8 2.3-2.3a2.4 2.4 0 0 1 3.4.01L18.4 7.4a2.4 2.4 0 0 1 .01 3.4L11 18.2"/>',
     'texts'     => '<path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>',
+    'pages'     => '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>',
+    'media'     => '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+    'mail'      => '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    'security'  => '<rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
     'settings'  => '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     'admins'    => '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
     'profile'   => '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
@@ -64,6 +68,8 @@ function nav_items(): array
             'requests'  => [__('Запросы цены'), $newReq],
         ],
         __('Контент сайта') => [
+            'pages'    => [__('Страницы'), 0],
+            'media'    => [__('Изображения'), 0],
             'slides'   => [__('Слайдер'), 0],
             'services' => [__('Услуги'), 0],
             'partners' => [__('Партнёры'), 0],
@@ -71,8 +77,10 @@ function nav_items(): array
             'settings' => [__('Настройки'), 0],
         ],
         __('Система') => [
-            'admins'  => [__('Администраторы'), 0],
-            'profile' => [__('Мой профиль'), 0],
+            'mail'     => [__('Почта (SMTP)'), 0],
+            'security' => [__('Безопасность'), 0],
+            'admins'   => [__('Пользователи'), 0],
+            'profile'  => [__('Мой профиль'), 0],
         ],
     ];
 }
@@ -103,7 +111,7 @@ function admin_header(string $title, string $actions = '', string $subtitle = ''
     <span class="sb-tag"><?= e(__('Админ-панель')) ?></span>
   </a>
   <nav class="sb-nav">
-    <?php foreach (nav_items() as $group => $items): ?>
+    <?php foreach (nav_items() as $group => $items): $items = array_filter($items, 'can_open', ARRAY_FILTER_USE_KEY); if (!$items) continue; ?>
       <div class="sb-group"><?= e($group) ?></div>
       <?php foreach ($items as $key => [$label, $count]): ?>
         <a class="sb-link<?= $section === $key ? ' is-active' : '' ?>" href="<?= e(aurl($key)) ?>">
@@ -123,17 +131,25 @@ function admin_header(string $title, string $actions = '', string $subtitle = ''
 <div class="main">
   <header class="topbar">
     <button class="icon-btn burger" type="button" data-open-sidebar aria-label="Menu"><?= icon('menu') ?></button>
+    <?php if (can_open('orders')): ?>
     <form class="top-search" action="index.php" method="get">
       <input type="hidden" name="section" value="orders">
       <?= icon('search') ?>
       <input type="search" name="q" placeholder="<?= e(__('Код, клиент, телефон, устройство…')) ?>" value="<?= $section === 'orders' ? e($_GET['q'] ?? '') : '' ?>">
     </form>
+    <?php endif; ?>
     <div class="top-right">
-      <div class="seg" role="group" aria-label="Admin language">
-        <a href="<?= e(qs(['alang' => 'ru'])) ?>" class="<?= $alang === 'ru' ? 'on' : '' ?>">RU</a>
-        <a href="<?= e(qs(['alang' => 'az'])) ?>" class="<?= $alang === 'az' ? 'on' : '' ?>">AZ</a>
+      <div class="seg seg-lang" role="group" aria-label="<?= e(__('Язык админ-панели')) ?>">
+        <?= icon('globe') ?>
+        <?php foreach (ADMIN_LANGS as $l): ?>
+          <a href="<?= e(qs(['alang' => $l])) ?>" class="<?= $alang === $l ? 'on' : '' ?>" lang="<?= $l ?>"><?= strtoupper($l) ?></a>
+        <?php endforeach; ?>
       </div>
-      <a class="top-user" href="<?= e(aurl('profile')) ?>">
+      <a class="btn btn-ghost top-btn" href="<?= e(url('')) ?>" target="_blank" rel="noopener" title="<?= e(__('Открыть сайт в новой вкладке')) ?>"><?= icon('external') ?><span><?= e(__('Сайт')) ?></span></a>
+      <form method="post" action="index.php?section=logout" class="inline"><?= csrf_field() ?>
+        <button class="btn btn-exit top-btn" type="submit" title="<?= e(__('Выйти')) ?>"><?= icon('logout') ?><span><?= e(__('Выйти')) ?></span></button>
+      </form>
+      <a class="top-user" href="<?= e(aurl('profile')) ?>" title="<?= e(__('Мой профиль')) ?>">
         <span class="avatar"><?= e(mb_strtoupper(mb_substr($admin['name'] ?: $admin['email'], 0, 1))) ?></span>
         <span class="top-user-name"><?= e($admin['name'] ?: $admin['email']) ?></span>
       </a>

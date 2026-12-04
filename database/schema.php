@@ -1,7 +1,7 @@
 <?php
 /* Database schema. One definition, generated for MySQL/MariaDB or SQLite. "str!" = unique, "short" = VARCHAR(64) (indexable). */
 
-const LANGS = ['az', 'en', 'ru'];
+const LANGS = ['az', 'ru', 'en']; // site languages, in the order of the switcher; the first one is the main language
 
 const ORDER_STATUSES = ['received', 'repair', 'waiting', 'returned', 'delivered'];
 
@@ -17,7 +17,8 @@ function schema(): array
     $stamps = ['created_at' => 'dt', 'updated_at' => 'dt'];
 
     return [
-        'admins' => ['id' => 'pk', 'email' => 'str!', 'name' => 'str', 'password_hash' => 'str', 'created_at' => 'dt', 'last_login_at' => 'dt'],
+        // email = login: an e-mail or a short Latin name; role: admin | manager | editor (ADMIN_ROLES)
+        'admins' => ['id' => 'pk', 'email' => 'str!', 'name' => 'str', 'password_hash' => 'str', 'role' => 'short', 'created_at' => 'dt', 'last_login_at' => 'dt'],
         'login_attempts' => ['id' => 'pk', 'ip' => 'short', 'email' => 'str', 'success' => 'bool', 'created_at' => 'dt'],
         'hits' => ['id' => 'pk', 'ip' => 'short', 'action' => 'short', 'created_at' => 'dt'],
         'settings' => ['id' => 'pk', 'skey' => 'str!', 'value' => 'text'],
@@ -46,14 +47,38 @@ const SCHEMA_INDEXES = [
     ['price_requests', 'status'], ['login_attempts', 'ip'], ['hits', 'ip'],
 ];
 
-function create_schema(): void
+function schema_types(): array
 {
-    $mysql = db_driver() === 'mysql';
-    $types = $mysql
+    return db_driver() === 'mysql'
         ? ['pk' => 'INT UNSIGNED AUTO_INCREMENT PRIMARY KEY', 'str' => 'VARCHAR(255) NULL', 'short' => 'VARCHAR(64) NULL', 'ustr' => 'VARCHAR(191) NOT NULL', 'text' => 'TEXT NULL',
            'int' => 'INT NOT NULL DEFAULT 0', 'bool' => 'TINYINT(1) NOT NULL DEFAULT 0', 'dec' => 'DECIMAL(10,2) NULL', 'date' => 'DATE NULL', 'dt' => 'DATETIME NULL']
         : ['pk' => 'INTEGER PRIMARY KEY AUTOINCREMENT', 'str' => 'TEXT NULL', 'short' => 'TEXT NULL', 'ustr' => 'TEXT NOT NULL', 'text' => 'TEXT NULL',
            'int' => 'INTEGER NOT NULL DEFAULT 0', 'bool' => 'INTEGER NOT NULL DEFAULT 0', 'dec' => 'NUMERIC NULL', 'date' => 'TEXT NULL', 'dt' => 'TEXT NULL'];
+}
+
+/* Columns added to the schema after the site was installed are added to the existing tables (never removed or changed). */
+function update_schema(): void
+{
+    create_schema();
+    $mysql = db_driver() === 'mysql';
+    $types = schema_types();
+    foreach (schema() as $table => $cols) {
+        $have = $mysql
+            ? array_column(rows("SHOW COLUMNS FROM $table"), 'Field')
+            : array_column(rows("PRAGMA table_info($table)"), 'name');
+        foreach ($cols as $col => $type) {
+            if (in_array($col, $have, true) || $type === 'pk' || str_ends_with($type, '!')) continue;
+            db()->exec("ALTER TABLE $table ADD COLUMN $col {$types[$type]}");
+        }
+    }
+    // accounts made before roles existed keep full access
+    q("UPDATE admins SET role = 'admin' WHERE role IS NULL OR role = ''");
+}
+
+function create_schema(): void
+{
+    $mysql = db_driver() === 'mysql';
+    $types = schema_types();
 
     foreach (schema() as $table => $cols) {
         $defs = [];

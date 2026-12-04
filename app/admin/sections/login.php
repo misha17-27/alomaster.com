@@ -4,7 +4,7 @@ if (current_admin()) redirect('index.php');
 
 $error = '';
 $email = '';
-$siteKey = (string) config('turnstile.site_key', '');
+[$siteKey] = turnstile_keys();
 
 if (is_post()) {
     $email = post('email');
@@ -18,7 +18,7 @@ if (is_post()) {
         $ok = $next !== '' && preg_match('~^' . preg_quote(base_url() . '/admin/', '~') . 'index\.php\?[^\\\\]*$~', $next);
         redirect($ok ? $next : 'index.php');
     } else {
-        $error = __('Неверный e-mail или пароль.');
+        $error = __('Неверный логин или пароль.');
     }
 }
 $alang = admin_lang();
@@ -37,8 +37,9 @@ $alang = admin_lang();
 <body class="auth-page">
 <div class="auth-card">
   <div class="auth-lang seg">
-    <a href="?section=login&alang=ru" class="<?= $alang === 'ru' ? 'on' : '' ?>">RU</a>
-    <a href="?section=login&alang=az" class="<?= $alang === 'az' ? 'on' : '' ?>">AZ</a>
+    <?php foreach (ADMIN_LANGS as $l): ?>
+      <a href="?section=login&alang=<?= $l ?>" class="<?= $alang === $l ? 'on' : '' ?>" lang="<?= $l ?>"><?= strtoupper($l) ?></a>
+    <?php endforeach; ?>
   </div>
   <div class="auth-logo">
     <?php if ($logo = setting('logo')): ?><img src="<?= e(media_url($logo)) ?>" alt="<?= e(setting('site_name', 'ALOMaster.com')) ?>">
@@ -49,7 +50,7 @@ $alang = admin_lang();
   <?php if ($error): ?><div class="alert alert-error"><?= e($error) ?></div><?php endif; ?>
   <form method="post" class="form" novalidate>
     <?= csrf_field() ?>
-    <label class="field"><span>E-mail</span><input type="email" name="email" value="<?= e($email) ?>" autocomplete="username" required autofocus></label>
+    <label class="field"><span><?= e(__('Логин или e-mail')) ?></span><input type="text" name="email" value="<?= e($email) ?>" autocomplete="username" autocapitalize="none" spellcheck="false" required autofocus></label>
     <label class="field"><span><?= e(__('Пароль')) ?></span>
       <span class="pass-wrap"><input type="password" name="password" autocomplete="current-password" required>
       <button type="button" class="pass-eye" data-toggle-pass aria-label="<?= e(__('Показать пароль')) ?>"><svg class="ico" viewBox="0 0 24 24"><?= ICONS['eye'] ?></svg></button></span>

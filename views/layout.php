@@ -91,20 +91,54 @@ if (isset($_GET['sorgu']) && empty($GLOBALS['site_inline_form'])) $toast = $_GET
   <div class="container">
     <a href="<?= e(lurl('')) ?>" class="logo" aria-label="<?= e($siteName) ?>"><?= site_logo() ?></a>
     <nav class="nav" id="nav" aria-label="<?= e(t('nav.menu')) ?>">
-      <?= lang_switch() ?>
       <?php foreach (SITE_NAV as $k => [$route, $tk]): ?>
         <a href="<?= e(lurl($route)) ?>"<?= $k === $key ? ' class="active" aria-current="page"' : '' ?>><?= e(t($tk)) ?></a>
       <?php endforeach; ?>
-      <a class="btn btn-primary nav-cta" href="<?= e($price) ?>" data-open-price><?= e(t('cta.price')) ?></a>
     </nav>
     <div class="header-cta">
       <?= lang_switch() ?>
       <?php if ($phone): ?><a class="icon-btn" href="<?= e(site_tel()) ?>" aria-label="<?= e(t('cta.call')) ?>"><?= ic('i-phone') ?></a><?php endif; ?>
       <a class="btn btn-primary btn-sm" href="<?= e($price) ?>" data-open-price><?= e(t('cta.price')) ?></a>
-      <button class="icon-btn burger" id="burger" type="button" aria-label="<?= e(t('nav.menu')) ?>" aria-controls="nav" aria-expanded="false"><?= ic('i-menu', 'i-open') ?><?= ic('i-x', 'i-close') ?></button>
+      <button class="icon-btn burger" id="burger" type="button" aria-label="<?= e(t('nav.menu')) ?>" aria-controls="mnav" aria-expanded="false"><?= ic('i-menu', 'i-open') ?><?= ic('i-x', 'i-close') ?></button>
     </div>
   </div>
 </header>
+
+<?php /* mobile menu (screens under 1200px): logo, language, links; phone, socials and hours at the bottom */ ?>
+<div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="<?= e(t('nav.menu')) ?>" inert>
+  <div class="mnav-panel">
+    <div class="mnav-head">
+      <a href="<?= e(lurl('')) ?>" class="logo" aria-label="<?= e($siteName) ?>"><?= site_logo() ?></a>
+      <details class="mlang">
+        <summary aria-label="<?= e(t('nav.lang')) ?>"><?= strtoupper($lang) ?><?= ic('i-chev') ?></summary>
+        <div class="mlang-list">
+          <?php foreach (LANGS as $l): ?>
+            <a href="<?= e(lang_url($l)) ?>" hreflang="<?= $l ?>" lang="<?= $l ?>"<?= $l === $lang ? ' aria-current="true"' : '' ?>><?= strtoupper($l) ?></a>
+          <?php endforeach; ?>
+        </div>
+      </details>
+      <button class="mnav-close" type="button" data-close-menu aria-label="<?= e(t('form.close')) ?>"><?= ic('i-x') ?></button>
+    </div>
+    <nav class="mnav-links" aria-label="<?= e(t('nav.menu')) ?>">
+      <?php foreach (SITE_NAV as $k => [$route, $tk]): ?>
+        <a href="<?= e(lurl($route)) ?>"<?= $k === $key ? ' class="active" aria-current="page"' : '' ?>><?= e(t($tk)) ?></a>
+      <?php endforeach; ?>
+      <a href="<?= e($price) ?>" data-open-price<?= $key === 'price' ? ' class="active" aria-current="page"' : '' ?>><?= e(t('cta.price')) ?></a>
+    </nav>
+    <div class="mnav-foot">
+      <?php if ($phone): ?><a class="btn btn-primary mnav-call" href="<?= e(site_tel()) ?>"><?= ic('i-phone') ?><?= e($phone) ?></a><?php endif; ?>
+      <?php if ($socials || $wa): ?>
+        <div class="mnav-soc">
+          <?php foreach ($socials as $k => $u): ?>
+            <a href="<?= e($u) ?>" target="_blank" rel="noopener" aria-label="<?= e(ucfirst($k)) ?>"><?= ic('i-' . $k) ?></a>
+          <?php endforeach; ?>
+          <?php if ($wa): ?><a href="<?= e($wa) ?>" target="_blank" rel="noopener" aria-label="WhatsApp"><?= ic('i-wa', 'ico-fill') ?></a><?php endif; ?>
+        </div>
+      <?php endif; ?>
+      <p class="mnav-note"><?= e(t('top.hours')) ?></p>
+    </div>
+  </div>
+</div>
 
 <main id="main">
 <?= $content ?>
@@ -175,8 +209,12 @@ if (isset($_GET['sorgu']) && empty($GLOBALS['site_inline_form'])) $toast = $_GET
 
 <div class="toast<?= $toast === 'err' ? ' toast-err' : '' ?>" id="toast" role="status" aria-live="polite"<?= $toast ? ' data-msg="' . e(t($toast === 'ok' ? 'form.ok' : 'form.err')) . '"' : '' ?>></div>
 
-<script>window.ALM = <?= json_encode(['sending' => t('pg.sending'), 'netErr' => t('pg.netErr')], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;</script>
+<?php [$tsKey] = turnstile_keys(); ?>
+<script>window.ALM = <?= json_encode(['sending' => t('pg.sending'), 'netErr' => t('pg.netErr'), 'ts' => $tsKey], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?>;<?php if ($tsKey !== ''): ?> window.almTs = function () { ALM.tsOn = 1; if (ALM.tsDraw) ALM.tsDraw(); };<?php endif; ?></script>
 <script src="<?= e(asset('assets/js/site.js')) ?>" defer></script>
+<?php if ($tsKey !== ''): ?>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&amp;onload=almTs" async defer></script>
+<?php endif; ?>
 <?= setting('body_code') ?>
 
 </body>

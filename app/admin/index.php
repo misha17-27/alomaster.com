@@ -12,7 +12,7 @@ header('Cache-Control: no-store');
 if (!is_installed()) redirect(url('install'));
 
 // admin UI language switch
-if (isset($_GET['alang']) && in_array($_GET['alang'], ['ru', 'az'], true)) {
+if (isset($_GET['alang']) && in_array($_GET['alang'], ADMIN_LANGS, true)) {
     $_SESSION['alang'] = $_GET['alang'];
     setcookie('alm_alang', $_GET['alang'], ['expires' => time() + 31536000, 'path' => (base_url() ?: '') . '/', 'samesite' => 'Lax']);
     $back = $_GET;
@@ -51,9 +51,14 @@ if (($_SESSION['seed_ver'] ?? '') !== $seedVer) {
     $_SESSION['seed_ver'] = $seedVer;
 }
 
-$sections = ['dashboard', 'orders', 'customers', 'requests', 'slides', 'services', 'partners', 'texts', 'settings', 'admins', 'profile'];
+$sections = ['dashboard', 'orders', 'customers', 'requests', 'pages', 'media', 'slides', 'services', 'partners', 'texts', 'settings', 'mail', 'security', 'admins', 'profile'];
 if (!in_array($section, $sections, true)) {
     http_response_code(404);
-    $section = 'dashboard';
+    $section = home_section();
+}
+// each role opens only its sections (Users → roles)
+if (!can_open($section)) {
+    if ($section !== 'dashboard') flash('error', __('У вас нет доступа к этому разделу.'));
+    back_to(home_section());
 }
 require __DIR__ . "/sections/$section.php";

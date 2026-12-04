@@ -4,14 +4,52 @@
 const LOGIN_MAX_FAILS = 5;      // failed attempts ...
 const LOGIN_WINDOW_MIN = 15;    // ... per this many minutes, per IP
 
+/* Roles of admin panel users. */
+const ADMIN_ROLES = ['admin' => 'Администратор', 'manager' => 'Менеджер', 'editor' => 'Редактор'];
+
+/* Sections each role may open; 'admin' opens everything. */
+const ROLE_SECTIONS = [
+    'manager' => ['dashboard', 'orders', 'customers', 'requests', 'pages', 'media', 'slides', 'services', 'partners', 'texts', 'profile'],
+    'editor'  => ['pages', 'media', 'slides', 'services', 'partners', 'texts', 'profile'],
+];
+
 function current_admin(): ?array
 {
     static $admin = false;
     if ($admin !== false) return $admin;
     $id = (int) ($_SESSION['admin_id'] ?? 0);
-    $admin = $id ? row('SELECT id, email, name, created_at, last_login_at FROM admins WHERE id = ?', [$id]) : null;
-    if (!$admin) unset($_SESSION['admin_id']);
+    // SELECT *: also works on a database made before the "role" column existed
+    $admin = $id ? row('SELECT * FROM admins WHERE id = ?', [$id]) : null;
+    if ($admin) {
+        unset($admin['password_hash']);
+        $admin['role'] = isset(ADMIN_ROLES[$admin['role'] ?? '']) ? $admin['role'] : 'admin';
+    } else {
+        unset($_SESSION['admin_id']);
+    }
     return $admin;
+}
+
+function admin_role(): string
+{
+    return current_admin()['role'] ?? '';
+}
+
+function can_open(string $section): bool
+{
+    $role = admin_role();
+    return $role === 'admin' || in_array($section, ROLE_SECTIONS[$role] ?? [], true);
+}
+
+/* First section the user may open (start page after login). */
+function home_section(): string
+{
+    return admin_role() === 'admin' ? 'dashboard' : (ROLE_SECTIONS[admin_role()][0] ?? 'profile');
+}
+
+/* Login of a panel user: an e-mail, or latin letters / digits / . _ - (3–60 chars), e.g. "anar". */
+function valid_login(string $login): bool
+{
+    return (bool) filter_var($login, FILTER_VALIDATE_EMAIL) || preg_match('~^[a-z0-9][a-z0-9._-]{2,59}$~', $login);
 }
 
 function login_blocked(): bool
@@ -20,6 +58,7 @@ function login_blocked(): bool
     return (int) val('SELECT COUNT(*) FROM login_attempts WHERE ip = ? AND success = 0 AND created_at >= ?', [client_ip(), $since]) >= LOGIN_MAX_FAILS;
 }
 
+/* $email: the user's login, an e-mail or a short latin name. */
 function attempt_login(string $email, string $password): bool
 {
     $email = mb_strtolower(trim($email));
@@ -49,17 +88,39 @@ function logout(): void
     session_destroy();
 }
 
-function verify_turnstile(string $token): bool
+/*
+ * Cloudflare Turnstile keys: [site key, secret], from Admin → Security, else from config/config.php.
+ * Both are needed; with one of them missing the check is off: ['', ''].
+ */
+function turnstile_keys(): array
 {
-    $secret = (string) config('turnstile.secret', '');
-    if ($secret === '') return true; // disabled
-    if ($token === '') return false;
+    $site = trim(setting('turnstile_site'));
+    $secret = trim(setting('turnstile_secret'));
+    if ($site === '' && $secret === '') {
+        $site = trim((string) config('turnstile.site_key', ''));
+        $secret = trim((string) config('turnstile.secret', ''));
+    }
+    return $site !== '' && $secret !== '' ? [$site, $secret] : ['', ''];
+}
+
+/* Asks Cloudflare whether the token from the widget is valid: ['ok' => bool, 'codes' => [error codes]]. */
+function turnstile_check(string $secret, string $token): array
+{
+    if ($token === '') return ['ok' => false, 'codes' => ['missing-input-response']];
     $ctx = stream_context_create(['http' => [
-        'method' => 'POST', 'timeout' => 8,
+        'method' => 'POST', 'timeout' => 8, 'ignore_errors' => true,
         'header' => "Content-Type: application/x-www-form-urlencoded\r\n",
         'content' => http_build_query(['secret' => $secret, 'response' => $token, 'remoteip' => client_ip()]),
     ]]);
     $res = @file_get_contents('https://challenges.cloudflare.com/turnstile/v0/siteverify', false, $ctx);
     $j = $res ? json_decode($res, true) : null;
-    return !empty($j['success']);
+    if (!is_array($j)) return ['ok' => false, 'codes' => ['no-answer']];
+    return ['ok' => !empty($j['success']), 'codes' => array_values((array) ($j['error-codes'] ?? []))];
+}
+
+function verify_turnstile(string $token): bool
+{
+    [, $secret] = turnstile_keys();
+    if ($secret === '') return true; // switched off
+    return turnstile_check($secret, $token)['ok'];
 }

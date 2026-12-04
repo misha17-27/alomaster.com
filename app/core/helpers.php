@@ -310,7 +310,42 @@ function upload_image(string $field, string $folder, int $maxMb = 8): ?string
     if (!is_dir($dir) && !mkdir($dir, 0775, true)) throw new RuntimeException(__('Не удалось создать папку uploads.'));
     $name = date('Ymd') . '-' . bin2hex(random_bytes(6)) . '.' . $ext;
     if (!move_uploaded_file($f['tmp_name'], "$dir/$name")) throw new RuntimeException(__('Не удалось сохранить файл.'));
+    shrink_image("$dir/$name", $ext);
     return "uploads/$folder/$name";
+}
+
+/* A photo larger than $max points on its long side is made smaller (JPG, PNG, WEBP; needs the GD extension). */
+function shrink_image(string $file, string $ext, int $max = 2000): void
+{
+    if (!in_array($ext, ['jpg', 'png', 'webp'], true) || !function_exists('imagecreatetruecolor')) return;
+    $size = @getimagesize($file);
+    if (!$size || max($size[0], $size[1]) <= $max) return;
+    [$w, $h] = $size;
+    // skip pictures that would not fit into the PHP memory limit
+    $limit = (int) ini_get('memory_limit');
+    if ($limit > 0 && stripos((string) ini_get('memory_limit'), 'M') !== false && $w * $h * 5 > ($limit - 32) * 1048576) return;
+    $src = match ($ext) {
+        'jpg' => @imagecreatefromjpeg($file),
+        'png' => @imagecreatefrompng($file),
+        'webp' => function_exists('imagecreatefromwebp') ? @imagecreatefromwebp($file) : false,
+    };
+    if (!$src) return;
+    $k = $max / max($w, $h);
+    $nw = max(1, (int) round($w * $k));
+    $nh = max(1, (int) round($h * $k));
+    $dst = imagecreatetruecolor($nw, $nh);
+    if ($ext !== 'jpg') {
+        imagealphablending($dst, false);
+        imagesavealpha($dst, true);
+    }
+    imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    match ($ext) {
+        'jpg' => @imagejpeg($dst, $file, 86),
+        'png' => @imagepng($dst, $file, 7),
+        'webp' => @imagewebp($dst, $file, 86),
+    };
+    imagedestroy($src);
+    imagedestroy($dst);
 }
 
 /* Deletes a previously uploaded local file (never touches remote URLs or files outside uploads/). */

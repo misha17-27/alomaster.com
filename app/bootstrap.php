@@ -38,3 +38,4 @@ require APP_DIR . '/core/icons.php';
 require APP_DIR . '/core/helpers.php';
 require APP_DIR . '/core/i18n.php';
 require APP_DIR . '/core/auth.php';
+require APP_DIR . '/core/mail.php';

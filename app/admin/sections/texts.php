@@ -3,7 +3,7 @@
 require_once ROOT . '/database/seed.php';
 
 $groups = text_groups();
-$gi = admin_lang() === 'az' ? 1 : 0;
+$gi = ['ru' => 0, 'az' => 1, 'en' => 2][admin_lang()] ?? 0; // index of the group name in text_groups()
 
 if (is_post() && $action === 'save') {
     $n = 0;

@@ -2,13 +2,14 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  const L = document.documentElement.lang === 'az' ? 'az' : 'ru';
+  const L = ['az', 'en'].includes(document.documentElement.lang) ? document.documentElement.lang : 'ru';
   const T = {
-    saved: { ru: 'Порядок сохранён', az: 'Sıra yadda saxlanıldı' },
-    copied: { ru: 'Скопировано', az: 'Kopyalandı' },
-    error: { ru: 'Ошибка. Обновите страницу.', az: 'Xəta. Səhifəni yeniləyin.' },
-    orders: { ru: 'заказов', az: 'sifariş' },
+    saved: { ru: 'Порядок сохранён', az: 'Sıra yadda saxlanıldı', en: 'Order saved' },
+    copied: { ru: 'Скопировано', az: 'Kopyalandı', en: 'Copied' },
+    error: { ru: 'Ошибка. Обновите страницу.', az: 'Xəta. Səhifəni yeniləyin.', en: 'Error. Reload the page.' },
+    orders: { ru: 'заказов', az: 'sifariş', en: 'orders' },
   };
+  const tr = (ru, az, en) => (L === 'az' ? az : L === 'en' ? en : ru);
   const csrf = $('meta[name=csrf]')?.content || '';
 
   const toast = msg => {
@@ -134,6 +135,78 @@
   const autosize = t => { if (!t.offsetParent) return; t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight + 2, 480) + 'px'; };
   $$('[data-autosize]').forEach(autosize);
   document.addEventListener('input', e => { if (e.target.matches('[data-autosize]')) autosize(e.target); });
+
+  /* page forms: AZ on the left, the language picked in the header on the right (kept while the tab is open).
+     If the form came back with an error in a language that is not shown, that language opens. */
+  const LG = $$('[data-lg-set]').map(b => b.dataset.lgSet);
+  if (LG.length && $('.lang[data-lg]')) {
+    const KEEP = 'alm-lg2';
+    const setLang = l => {
+      if (!LG.includes(l)) l = LG[0];
+      document.documentElement.dataset.lg = l;
+      $$('[data-lg-set]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lgSet === l ? 'true' : 'false'));
+      try { sessionStorage.setItem(KEEP, l); } catch (err) { /* private mode: not remembered */ }
+      $$(`.lang[data-lg="${l}"] [data-autosize]`).forEach(autosize);
+    };
+    let first = '';
+    try { first = sessionStorage.getItem(KEEP) || ''; } catch (err) { /* nothing */ }
+    const bad = $('.lang.is-bad:not([data-lg="az"])');
+    setLang(bad ? bad.dataset.lg : first);
+    document.addEventListener('click', e => { const b = e.target.closest('[data-lg-set]'); if (b) setLang(b.dataset.lgSet); });
+  }
+
+  /* copy a text (picture address) */
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-copy-text]');
+    if (!b) return;
+    const txt = b.dataset.copyText;
+    const done = () => toast(T.copied[L]);
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(txt).then(done, () => {});
+    else {
+      const ta = document.createElement('textarea');
+      ta.value = txt; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); done(); } catch (err) { /* nothing */ }
+      ta.remove();
+    }
+  });
+
+  /* file drop zone: shows how many files are chosen */
+  $$('[data-drop]').forEach(z => {
+    const inp = $('input[type=file]', z), lbl = $('[data-drop-label]', z), orig = lbl.textContent;
+    const max = +inp.dataset.maxFiles || 20;
+    const show = () => {
+      const n = inp.files.length;
+      z.classList.toggle('has-files', n > 0);
+      lbl.textContent = !n ? orig : n === 1 ? inp.files[0].name : tr(`Выбрано файлов: ${n}`, `${n} fayl seçilib`, `${n} files selected`) + (n > max ? tr(` — загрузятся только первые ${max}`, ` — yalnız ilk ${max} yüklənəcək`, ` — only the first ${max} will be uploaded`) : '');
+    };
+    inp.addEventListener('change', show);
+    ['dragenter', 'dragover'].forEach(ev => z.addEventListener(ev, () => z.classList.add('is-over')));
+    ['dragleave', 'drop'].forEach(ev => z.addEventListener(ev, () => z.classList.remove('is-over')));
+  });
+
+  /* SMTP encryption changes the port when it still has a standard value */
+  $$('[data-port-for]').forEach(sel => {
+    const port = $(`[name="${sel.dataset.portFor}"]`, sel.form);
+    const std = { ssl: '465', tls: '587', none: '25' };
+    sel.addEventListener('change', () => { if (port && (!port.value || Object.values(std).includes(port.value))) port.value = std[sel.value] || port.value; });
+  });
+
+  /* length counter of SEO fields: longer than the norm is cut by search engines. An empty field counts the text the site puts itself. */
+  $$('[data-count]').forEach(el => {
+    const max = +el.dataset.count || 0;
+    const out = document.createElement('span');
+    out.className = 'count';
+    el.after(out);
+    const update = () => {
+      const own = el.value.trim().length, n = own || (el.placeholder || '').length;
+      const txt = tr(`${n} из ${max} знаков`, `${n} / ${max} simvol`, `${n} of ${max} characters`);
+      out.textContent = own || !n ? txt : txt + tr(' — текст сайта', ' — saytın mətni', ' — site text');
+      out.classList.toggle('is-long', n > max);
+    };
+    el.addEventListener('input', update);
+    update();
+  });
 
   /* drag & drop sorting */
   $$('.sortable').forEach(list => {

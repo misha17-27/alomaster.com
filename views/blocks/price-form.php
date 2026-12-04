@@ -45,6 +45,7 @@ $wa = site_wa();
     <label class="field"><?= e(t('form.phone')) ?><input name="phone" type="tel" inputmode="tel" placeholder="050 000 00 00" required maxlength="60" autocomplete="tel"></label>
     <label class="field full"><?= e(t('form.extra')) ?><textarea name="message" rows="3" maxlength="5000" placeholder="<?= e(t('form.ph.msg1')) ?>"></textarea></label>
   </div>
+  <?php if (turnstile_keys()[0] !== ''): ?><div class="ts-box" data-ts></div><?php endif; ?>
   <div class="btns">
     <button class="btn btn-primary" type="submit"><span><?= e(t('form.send')) ?></span><?= ic('i-arrow') ?></button>
     <?php if ($wa): ?><a class="btn btn-wa" href="<?= e($wa) ?>" target="_blank" rel="noopener"><?= ic('i-wa', 'ico-fill') ?>WhatsApp</a><?php endif; ?>

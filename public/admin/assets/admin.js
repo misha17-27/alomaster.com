@@ -75,6 +75,7 @@
     if (!inp || !inp.files[0]) return;
     const box = inp.closest('.img-box')?.querySelector('[data-preview]');
     if (box) box.innerHTML = `<img src="${URL.createObjectURL(inp.files[0])}" alt="">`;
+    inp.closest('.pg-photo')?.classList.add('is-new'); // page form: mark the card until it is saved
   });
 
   /* unsaved changes warning */

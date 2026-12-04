@@ -25,7 +25,9 @@ $action = preg_replace('/[^a-z_]/', '', (string) ($_GET['action'] ?? ''));
 $id = (int) ($_GET['id'] ?? 0);
 
 if (is_post() && !csrf_ok()) {
-    flash('error', __('Сессия устарела. Повторите действие.'));
+    // a form larger than post_max_size reaches PHP empty: that is too big a file, not an old session
+    $tooBig = !$_POST && !$_FILES && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0;
+    flash('error', $tooBig ? __('Файлы слишком большие для сервера: загрузите меньше фото за раз.') : __('Сессия устарела. Повторите действие.'));
     redirect($_SERVER['REQUEST_URI'] ?? 'index.php');
 }
 

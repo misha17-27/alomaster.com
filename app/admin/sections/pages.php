@@ -4,8 +4,10 @@
  * and the title / description for search engines.
  * Texts live in the "texts" table (the same rows as in "Site texts"); SEO is the page's meta.* text pair.
  * An emptied field gets the original text back.
+ * Photos shown on the page (slider, "About us" block, partner logos, logo and icon) can be replaced from the same form.
  */
 require_once ROOT . '/database/seed.php';
+require_once APP_DIR . '/site/helpers.php'; // SITE_DEFAULT_IMG
 
 /* Text groups shared by several pages */
 const PG_TRACK_BOX = ['trk.title', 'trk.text', 'trk.code', 'trk.ph', 'trk.btn', 'trk.statuses'];
@@ -32,14 +34,14 @@ const ADMIN_PAGES = [
         ['Услуги', PG_SERVICES],
         ['Партнёры', PG_PARTNERS],
         ['Призыв внизу страницы', PG_CTA],
-    ], 'more' => [['slides', 'Слайдер: заголовки, тексты и кнопки первого экрана'], ['services', 'Услуги'], ['partners', 'Партнёры'], ['settings#brand', 'Фото блока «О нас»']]],
+    ], 'more' => [['slides', 'Слайдер: заголовки, тексты и кнопки первого экрана'], ['services', 'Услуги'], ['partners', 'Партнёры']]],
     'about' => ['path' => 'haqqimizda', 'title' => 'О нас', 'seo' => ['meta.about', 'meta.aboutDesc'], 'blocks' => [
         ['Заголовок страницы', ['about.title', 'about.slogan2']],
         ['О компании', ['about.statement', 'about.text2', ...PG_ABOUT]],
         ['Как работает онлайн-отслеживание', PG_HOW],
         ['Партнёры', PG_PARTNERS],
         ['Призыв внизу страницы', PG_CTA],
-    ], 'more' => [['settings#brand', 'Фото блока «О нас»'], ['partners', 'Партнёры']]],
+    ], 'more' => [['partners', 'Партнёры']]],
     'services' => ['path' => 'xidmetler', 'title' => 'Услуги', 'seo' => ['meta.services', 'meta.servicesDesc'], 'blocks' => [
         ['Заголовок страницы', ['svc.title', 'pg.servicesLead']],
         ['Список услуг', ['svc.all', 'pg.svcAsk']],
@@ -180,6 +182,132 @@ function lang_pair(): string
     return $out . '</div>';
 }
 
+/* ---------- photos of a page ---------- */
+
+/*
+ * Photo groups of a page: title, note, link [section, label] to add or remove items, small cards or not, slots.
+ * A slot is one picture: f (form field), label, hint, src (picture shown now), can (this user may replace it),
+ * reset (label of the remove box or null), ico (favicon formats) and where it is kept:
+ * kind "setting" (key, folder) or kind "row" (table, col, id, folder).
+ */
+function pg_photo_groups(string $pid): array
+{
+    $setting = function (string $key, string $folder, string $label, string $hint) {
+        $now = setting($key);
+        $def = SITE_DEFAULT_IMG[$key] ?? '';
+        return ['f' => 'ph_' . $key, 'label' => $label, 'hint' => $hint, 'kind' => 'setting', 'key' => $key, 'folder' => $folder,
+            'src' => $now !== '' ? $now : $def, 'ico' => $key === 'favicon',
+            // logo, icon and the picture for social networks are the site's settings: only for those who may open Settings
+            'can' => $folder === 'brand' ? can_open('settings') : true,
+            'reset' => $now === '' || $now === $def ? null : ($def !== '' ? __('Вернуть стандартное фото') : __('Удалить'))];
+    };
+    $also = function (array $pages) use ($pid) {
+        $t = array_map(fn($p) => pg_title(ADMIN_PAGES[$p]), array_diff($pages, [$pid]));
+        return $t ? __('Эти фото видны и на других страницах: :pages.', ['pages' => implode(', ', $t)]) : '';
+    };
+    $join = fn(string ...$s) => implode(' ', array_filter($s));
+
+    $slides = function () {
+        $slots = [];
+        $fallback = setting('about_img1', SITE_DEFAULT_IMG['about_img1']); // a slide without a picture shows this one
+        foreach (rows('SELECT id, image, title_az, title_en, title_ru FROM slides WHERE is_active = 1 ORDER BY sort, id') as $i => $r) {
+            $t = (string) ($r['title_' . admin_lang()] ?? '') ?: (string) $r['title_az'];
+            $t = trim(preg_replace('/\s+/u', ' ', strip_tags(preg_replace('~</?\d>|<br\s*/?>~', ' ', $t))));
+            $slots[] = ['f' => 'ph_slide_' . $r['id'], 'label' => __('Слайд :n', ['n' => $i + 1]), 'hint' => mb_strimwidth($t, 0, 70, '…'),
+                'kind' => 'row', 'table' => 'slides', 'col' => 'image', 'id' => (int) $r['id'], 'folder' => 'slides',
+                'src' => (string) $r['image'] ?: $fallback, 'ico' => false, 'can' => can_open('slides'), 'reset' => null];
+        }
+        return ['title' => __('Слайдер — первый экран'), 'note' => __('Рекомендуемый размер 1600×1000 px.'),
+            'link' => ['slides', __('Добавить или убрать слайды')], 'small' => false, 'slots' => $slots];
+    };
+    $about = fn() => ['title' => __('Блок «О нас»'), 'note' => $also(['home', 'about']), 'link' => null, 'small' => false, 'slots' => [
+        $setting('about_img1', 'site', __('Большое фото'), __('Примерно 1000×900 px.')),
+        $setting('about_img2', 'site', __('Маленькое фото'), __('Квадрат, примерно 600×600 px.')),
+    ]];
+    $partners = function () use ($also, $join) {
+        $slots = [];
+        foreach (rows('SELECT id, name, logo FROM partners WHERE is_active = 1 ORDER BY sort, id') as $r) {
+            $slots[] = ['f' => 'ph_partner_' . $r['id'], 'label' => (string) $r['name'], 'hint' => '',
+                'kind' => 'row', 'table' => 'partners', 'col' => 'logo', 'id' => (int) $r['id'], 'folder' => 'partners',
+                'src' => (string) $r['logo'], 'ico' => false, 'can' => can_open('partners'), 'reset' => null];
+        }
+        return ['title' => __('Логотипы партнёров'), 'note' => $join(__('PNG/JPG/WEBP, желательно на белом или прозрачном фоне.'), $also(['home', 'about', 'partners'])),
+            'link' => ['partners', __('Добавить или убрать партнёров')], 'small' => true, 'slots' => $slots];
+    };
+    $share = function () use ($setting) {
+        $s = $setting('og_image', 'brand', __('Общая картинка'), __('1200×630 px. Показывается при отправке ссылки в WhatsApp, Facebook и т.д.'));
+        if ($s['src'] === '') $s['src'] = setting('logo'); // without it the site gives the logo
+        return ['title' => __('Картинка для соцсетей'), 'note' => __('Одна на все страницы, у которых нет своего фото. Пока её нет, берётся логотип.'),
+            'link' => null, 'small' => false, 'slots' => [$s]];
+    };
+
+    return match ($pid) {
+        'home' => [$slides(), $about(), $partners()],
+        'about' => [$about(), $partners()],
+        'partners' => [$partners(), $share()],
+        'common' => [['title' => __('Логотип и иконка сайта'), 'note' => '', 'link' => null, 'small' => false, 'slots' => [
+            $setting('logo', 'brand', __('Логотип'), __('PNG с прозрачным фоном, ~400×100 px.')),
+            $setting('logo_light', 'brand', __('Логотип для тёмного фона'), __('В подвале сайта.')),
+            $setting('favicon', 'brand', __('Иконка сайта (favicon)'), __('PNG или ICO, квадрат 512×512 px.')),
+        ]], $share()],
+        default => [$share()],
+    };
+}
+
+function pg_photo_count(string $pid): int
+{
+    return array_sum(array_map(fn($g) => count($g['slots']), pg_photo_groups($pid)));
+}
+
+function pg_photo_label(int $n): string
+{
+    return admin_lang() === 'en' && $n === 1 ? '1 photo' : __(':n фото', ['n' => $n]);
+}
+
+/* One photo card: the picture, its name and size, "Replace" and, where it makes sense, a remove box. */
+function pg_photo_card(array $s): string
+{
+    $pic = $s['src'] !== '' ? '<img src="' . e(media_url($s['src'])) . '" alt="" loading="lazy">' : '<span class="img-ph">' . icon('slides') . '</span>';
+    $out = '<div class="pg-photo img-box"><div class="pg-pic" data-preview>' . $pic . '</div><div class="pg-photo-body">'
+        . '<strong title="' . e($s['label']) . '">' . e($s['label']) . '</strong>' . ($s['hint'] !== '' ? '<small>' . e($s['hint']) . '</small>' : '');
+    if (!$s['can']) {
+        return $out . '<small class="pg-photo-ro">' . icon('security') . e(__('Меняет администратор')) . '</small></div></div>';
+    }
+    $accept = 'image/jpeg,image/png,image/webp,image/gif' . ($s['ico'] ? ',image/x-icon' : '');
+    $out .= '<div class="pg-photo-ctl"><label class="btn btn-ghost btn-sm file-btn">' . icon('upload') . '<span>' . e(__('Заменить')) . '</span>'
+        . '<input type="file" name="' . e($s['f']) . '" accept="' . $accept . '" data-image-input aria-label="' . e(__('Заменить') . ': ' . $s['label']) . '"></label>'
+        . ($s['reset'] ? '<label class="check check-sm"><input type="checkbox" name="' . e($s['f']) . '_remove" value="1"><span>' . e($s['reset']) . '</span></label>' : '')
+        . '</div><span class="pg-photo-new">' . e(__('Новое фото — нажмите «Сохранить»')) . '</span>';
+    return $out . '</div></div>';
+}
+
+/* Saves the photos chosen in the form: [how many changed, error messages]. */
+function pg_save_photos(string $pid): array
+{
+    $n = 0;
+    $errs = [];
+    foreach (pg_photo_groups($pid) as $g) {
+        foreach ($g['slots'] as $s) {
+            if (!$s['can']) continue;
+            try {
+                if ($s['kind'] === 'setting') {
+                    $old = setting($s['key']);
+                    $new = handle_image($s['f'], $s['folder'], $old) ?? '';
+                    if ($new !== $old) { setting_set($s['key'], $new); $n++; }
+                } elseif ($new = upload_image($s['f'], $s['folder'])) {
+                    $old = (string) val("SELECT {$s['col']} FROM {$s['table']} WHERE id = ?", [$s['id']]);
+                    update($s['table'], [$s['col'] => $new], $s['id']);
+                    delete_upload($old);
+                    $n++;
+                }
+            } catch (RuntimeException $ex) {
+                $errs[] = $s['label'] . ': ' . $ex->getMessage();
+            }
+        }
+    }
+    return [$n, $errs];
+}
+
 /* ---------- one page: save ---------- */
 
 $pid = (string) ($_GET['id'] ?? '');
@@ -228,9 +356,15 @@ if ($page && is_post() && $action === 'save') {
                 $n++;
             }
         }
-        flash('success', $n ? __('Сохранено. Изменения уже на сайте.') : __('Изменений нет.'));
+        [$pn, $perr] = pg_save_photos($pid);
+        $n += $pn;
+        foreach ($perr as $m) flash('error', $m);
+        if ($n || !$perr) flash('success', $n ? __('Сохранено. Изменения уже на сайте.') : __('Изменений нет.'));
         back_to('pages', ['action' => 'edit', 'id' => $pid]);
     }
+    // the texts are not saved, so neither are the photos: a chosen file has to be picked again
+    $photosLost = (bool) array_filter($_FILES, fn($f) => is_array($f) && ($f['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE)
+        || (bool) preg_grep('~^ph_\w+_remove$~', array_keys($_POST));
 }
 
 /* ---------- one page: form ---------- */
@@ -248,14 +382,14 @@ if ($page) {
     };
     $gi = admin_lang(); // page names in the "also on" note: in the admin language (site texts have ru, az and en)
     ?>
-<form method="post" action="<?= e(aurl('pages', ['action' => 'save', 'id' => $pid])) ?>" class="card pg-form" data-dirty>
+<form method="post" enctype="multipart/form-data" action="<?= e(aurl('pages', ['action' => 'save', 'id' => $pid])) ?>" class="card pg-form" data-dirty>
   <?= csrf_field() ?>
   <div class="card-head pg-head">
     <div class="pg-head-l"><h2><?= e($title) ?></h2><?= lang_pair() ?></div>
     <a class="link" href="<?= e(aurl('pages')) ?>"><?= e(__('← Все страницы')) ?></a>
   </div>
   <?php if ($errors): ?>
-    <div class="alert alert-error" role="alert"><?= icon('x') ?><span><?= e(__('Не сохранено: проверьте поля, отмеченные красным, на всех трёх языках.')) ?></span></div>
+    <div class="alert alert-error" role="alert"><?= icon('x') ?><span><?= e(__('Не сохранено: проверьте поля, отмеченные красным, на всех трёх языках.')) ?><?= !empty($photosLost) ? ' ' . e(__('Выбранные фото тоже не сохранены — выберите их ещё раз.')) : '' ?></span></div>
   <?php endif; ?>
 
   <?php if ($page['path'] !== null): ?>
@@ -285,6 +419,21 @@ if ($page) {
     <?= pg_field('seo[desc]', __('SEO-описание (description)'), '', $seoVals['desc'], $hints($dk), true, $errors[$dk] ?? [], 160) ?>
     <p class="pg-hint"><?= e(__('Заголовок виден на вкладке браузера и в результатах поиска, описание — под ним. Пока поле пустое, сайт ставит текст, который показан в нём серым.')) ?></p>
   <?php endif; ?>
+
+  <h3 class="pg-block"><?= e(__('Фото на странице')) ?></h3>
+  <?php foreach (pg_photo_groups($pid) as $g): ?>
+    <div class="pg-photo-group">
+      <div class="pg-label"><span><?= e($g['title']) ?></span>
+        <?php if ($g['link'] && can_open($g['link'][0])): ?><a class="link pg-photo-link" href="<?= e(aurl($g['link'][0])) ?>"><?= e($g['link'][1]) ?> →</a><?php endif; ?>
+      </div>
+      <?php if ($g['note'] !== ''): ?><p class="pg-hint"><?= e($g['note']) ?></p><?php endif; ?>
+      <?php if ($g['slots']): ?>
+        <div class="pg-photos<?= $g['small'] ? ' pg-photos-sm' : '' ?>"><?php foreach ($g['slots'] as $s) echo pg_photo_card($s); ?></div>
+      <?php else: ?>
+        <p class="pg-hint"><?= e(__('Пока пусто.')) ?></p>
+      <?php endif; ?>
+    </div>
+  <?php endforeach; ?>
 
   <?php $more = array_values(array_filter($page['more'], fn($m) => can_open(strtok($m[0], '#')))); // only sections this user may open ?>
   <?php if ($more): ?>
@@ -341,7 +490,7 @@ admin_header(__('Страницы'));
           $edit = aurl('pages', ['action' => 'edit', 'id' => $id]);
       ?>
         <tr data-href="<?= e($edit) ?>">
-          <td><a class="strong" href="<?= e($edit) ?>"><?= e(pg_title($p)) ?></a><small><?= e(pg_count_label(count($keys))) ?></small></td>
+          <td><a class="strong" href="<?= e($edit) ?>"><?= e(pg_title($p)) ?></a><small><?= e(pg_count_label(count($keys)) . (($np = pg_photo_count($id)) ? ' · ' . pg_photo_label($np) : '')) ?></small></td>
           <td class="nowrap"><?= $p['path'] === null ? '<span class="muted">' . e(__('на всех страницах')) . '</span>' : '<code class="addr-chip">' . e(url($p['path'])) . '</code>' ?></td>
           <td class="nowrap"><span class="dot dot-ok"></span><?= e($changed ? __('изменено: :n', ['n' => $changed]) : __('стандартные')) ?></td>
           <td class="nowrap">

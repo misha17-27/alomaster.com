@@ -287,6 +287,16 @@ const UPLOAD_TYPES = [
     'image/x-icon' => 'ico', 'image/vnd.microsoft.icon' => 'ico',
 ];
 
+/* Largest file the server takes, in MB: our cap or PHP's upload_max_filesize, whichever is smaller. */
+function upload_limit_mb(int $cap = 8): string
+{
+    $ini = trim((string) ini_get('upload_max_filesize'));
+    $n = (float) $ini;
+    $n *= match (strtoupper(substr($ini, -1))) { 'G' => 1024, 'M' => 1, 'K' => 1 / 1024, default => 1 / 1048576 };
+    $mb = $n > 0 ? min($cap, $n) : $cap;
+    return rtrim(rtrim(number_format($mb, 1, '.', ''), '0'), '.');
+}
+
 /**
  * Saves an uploaded image to public/uploads/<folder>/ and returns its relative path.
  * Returns null when no file was sent. Throws RuntimeException with a readable message on errors.
@@ -296,6 +306,10 @@ function upload_image(string $field, string $folder, int $maxMb = 8): ?string
 {
     $f = $_FILES[$field] ?? null;
     if (!$f || ($f['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) return null;
+    if ($f['error'] === UPLOAD_ERR_INI_SIZE || $f['error'] === UPLOAD_ERR_FORM_SIZE) {
+        // the server's own limit (upload_max_filesize) is often smaller than ours: name the real one
+        throw new RuntimeException(__('Файл слишком большой (максимум :n МБ).', ['n' => upload_limit_mb($maxMb)]));
+    }
     if ($f['error'] !== UPLOAD_ERR_OK) throw new RuntimeException(__('Файл не загрузился (код ошибки :c).', ['c' => $f['error']]));
     if ($f['size'] > $maxMb * 1024 * 1024) throw new RuntimeException(__('Файл слишком большой (максимум :n МБ).', ['n' => $maxMb]));
     if (!is_uploaded_file($f['tmp_name'])) throw new RuntimeException(__('Файл не загрузился.'));

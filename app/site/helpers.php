@@ -36,10 +36,10 @@ const SITE_STATUS = [
     'delivered' => ['#80BE2B', '#4D7F12', '#EFF7E4', 'i-check'],
 ];
 
-/* Pictures used until they are replaced in Admin → Settings. */
+/* Pictures used when the setting is empty (Admin → Settings). */
 const SITE_DEFAULT_IMG = [
-    'about_img1' => 'https://alomaster.com/wp-content/uploads/2025/08/repair-1.jpg',
-    'about_img2' => 'https://alomaster.com/wp-content/uploads/2025/08/terma-1.jpg',
+    'about_img1' => 'assets/img/about-1.jpg',
+    'about_img2' => 'assets/img/about-2.jpg',
 ];
 
 /* ---------- links ---------- */
@@ -285,6 +285,10 @@ function render_page(string $name): void
 /* Checks and headers before a public page is sent. */
 function site_boot(): void
 {
+    if (is_installed() && setting('img_migrated') !== '1') {
+        require_once ROOT . '/database/seed.php';
+        migrate_old_images(); // first visit after the update: pictures from the old WordPress folder -> public/assets/img
+    }
     if (!is_installed()) {
         http_response_code(503);
         header('Content-Type: text/html; charset=utf-8');

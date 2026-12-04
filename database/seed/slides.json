@@ -1,6 +1,6 @@
 [
  {
-  "image": "https://alomaster.com/wp-content/uploads/2025/08/PC-Laptop-Repair.jpg",
+  "image": "assets/img/slides/slide-1.jpg",
   "eyebrow_az": "Kompüter və noutbuk təmiri",
   "eyebrow_en": "Computer & laptop repair",
   "eyebrow_ru": "Ремонт компьютеров и ноутбуков",
@@ -20,7 +20,7 @@
   "btn2_url": "xidmetler"
  },
  {
-  "image": "https://alomaster.com/wp-content/uploads/2025/08/helpdesk-1.jpg",
+  "image": "assets/img/slides/slide-2.jpg",
   "eyebrow_az": "Onlayn izləmə",
   "eyebrow_en": "Online tracking",
   "eyebrow_ru": "Онлайн-отслеживание",
@@ -40,7 +40,7 @@
   "btn2_url": "qiymet-sorgusu"
  },
  {
-  "image": "https://alomaster.com/wp-content/uploads/2025/08/ram-1.jpg",
+  "image": "assets/img/slides/slide-3.jpg",
   "eyebrow_az": "Ünvandan təhvil və çatdırılma",
   "eyebrow_en": "Pickup and delivery",
   "eyebrow_ru": "Забор с адреса и доставка",

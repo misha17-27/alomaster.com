@@ -96,7 +96,7 @@ docs/                ТЗ (ALOMaster.docx) и HTML-прототипы трёх �
 2. **Код.** cPanel → *Git™ Version Control* → *Create*: Clone URL `https://github.com/misha17-27/alomaster.com.git`, Repository Path `repositories/alomaster.com` (не `public_html`: cPanel клонирует только в пустую папку).
 3. **Выкладка.** *Manage* → *Pull or Deploy* → *Deploy HEAD Commit*. `.cpanel.yml` копирует сайт в `/home/alomaster/public_html`:
    - `config/config.php`, `storage/` и `public/uploads/` на сервере не трогаются (их нет в git);
-   - остальные файлы в `public_html` (старые страницы, картинки `wp-content/uploads`) остаются; корневой `.htaccess` отправляет всё в `public/`, а старые картинки продолжает отдавать;
+   - остальные файлы в `public_html` остаются; корневой `.htaccess` отправляет всё в `public/`;
    - строка версии PHP, которую cPanel пишет в `.htaccess`, сохраняется;
    - прежний `.htaccess` при первой выкладке сохраняется как `.htaccess.before-alomaster` (откат — переименовать обратно).
 4. **База.** cPanel → *MySQL® Databases*: создать базу и пользователя, дать ему *ALL PRIVILEGES* на базу.
@@ -122,6 +122,6 @@ php -S 127.0.0.1:8090 -t public public/index.php
 
 ## Важно
 
-- Картинки слайдера, логотипа, партнёров и блока «О нас» пока берутся из старой папки `public_html/wp-content/uploads/…`. Её нельзя удалять, пока эти картинки не перезалиты через админку: Слайдер / Партнёры / Настройки (логотип, фото «О нас»).
+- Картинки старого сайта (логотип, favicon, слайдер, партнёры, фото «О нас») перенесены из бэкапа WordPress в `public/assets/img/`. Если в базе остались ссылки на `alomaster.com/wp-content/uploads/…`, при первом открытии сайта после обновления они сами заменяются на новые пути (`migrate_old_images()` в `database/seed.php`). Старые адреса картинок `/wp-content/uploads/…` отправляются на новые с кодом 301.
 - Старые HTML-прототипы в `public_html` (`index.html`, `versiya-*.html`, `i18n.js`) после выкладки не открываются, их можно удалить.
 - Старые адреса страниц WordPress не перенаправляются на новые. Если у старого сайта были проиндексированные страницы, для них стоит добавить 301-редиректы (в `app/site/router.php` или `.htaccess`).

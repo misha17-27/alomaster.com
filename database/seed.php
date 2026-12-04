@@ -1,11 +1,29 @@
 <?php
 /*
  * Initial content (from ALOMaster.docx and the design prototypes).
- * Images point to the current alomaster.com uploads until they are replaced from the admin panel.
+ * Default pictures are files in public/assets/img (taken from the old WordPress site); the admin can replace them.
  * Service body format: one line = one bullet, "Title: text".
  */
 
-const OLD_UPLOADS = 'https://alomaster.com/wp-content/uploads/';
+/* Old WordPress upload => the same picture in public/assets/img. */
+const OLD_IMAGES = [
+    '2019/11/gggu.png'             => 'assets/img/logo.png',
+    '2019/12/cropped-a-192x192.png' => 'assets/img/favicon.png',
+    '2025/08/repair-1.jpg'         => 'assets/img/about-1.jpg',
+    '2025/08/terma-1.jpg'          => 'assets/img/about-2.jpg',
+    '2025/08/PC-Laptop-Repair.jpg' => 'assets/img/slides/slide-1.jpg',
+    '2025/08/helpdesk-1.jpg'       => 'assets/img/slides/slide-2.jpg',
+    '2025/08/ram-1.jpg'            => 'assets/img/slides/slide-3.jpg',
+    '2019/12/part-05-1.jpg'        => 'assets/img/partners/store-az.jpg',
+    '2019/12/part-07-1.jpg'        => 'assets/img/partners/webline-az.jpg',
+    '2022/01/p-01.jpg'             => 'assets/img/partners/avtoehtiyat-com.jpg',
+    '2022/01/p-02.jpg'             => 'assets/img/partners/adda-project.jpg',
+    '2022/01/p-03.jpg'             => 'assets/img/partners/hybrid-life.jpg',
+    '2022/01/p-04.jpg'             => 'assets/img/partners/tax-advisory.jpg',
+    '2022/01/p-05.jpg'             => 'assets/img/partners/kuryer-net.jpg',
+    '2022/01/p-06.jpg'             => 'assets/img/partners/wagon-az.jpg',
+    '2022/01/p-07.jpg'             => 'assets/img/partners/faster-az.jpg',
+];
 
 function seed_settings(): array
 {
@@ -29,11 +47,11 @@ function seed_settings(): array
         'youtube'       => '',
         'telegram'      => '',
         'linkedin'      => '',
-        'about_img1'    => OLD_UPLOADS . '2025/08/repair-1.jpg',
-        'about_img2'    => OLD_UPLOADS . '2025/08/terma-1.jpg',
-        'logo'          => OLD_UPLOADS . '2019/11/gggu.png',
+        'about_img1'    => 'assets/img/about-1.jpg',
+        'about_img2'    => 'assets/img/about-2.jpg',
+        'logo'          => 'assets/img/logo.png',
         'logo_light'    => '',
-        'favicon'       => '',
+        'favicon'       => 'assets/img/favicon.png',
         'og_image'      => '',
         'order_prefix'  => 'ALM-',
         'wa_order_text' => "Salam, {name}! {device} cihazınız ALOMaster.com servisinə qəbul edildi.
@@ -157,9 +175,9 @@ function seed_slides(): array
 function seed_partners(): array
 {
     return [
-        ['store.az', '2019/12/part-05-1.jpg'], ['Webline.az', '2019/12/part-07-1.jpg'], ['avtoehtiyat.com', '2022/01/p-01.jpg'],
-        ['ADDA Project', '2022/01/p-02.jpg'], ['Hybrid Life', '2022/01/p-03.jpg'], ['Tax Advisory', '2022/01/p-04.jpg'],
-        ['kuryer.net', '2022/01/p-05.jpg'], ['wagon.az', '2022/01/p-06.jpg'], ['faster.az', '2022/01/p-07.jpg'],
+        ['store.az', 'store-az'], ['Webline.az', 'webline-az'], ['avtoehtiyat.com', 'avtoehtiyat-com'],
+        ['ADDA Project', 'adda-project'], ['Hybrid Life', 'hybrid-life'], ['Tax Advisory', 'tax-advisory'],
+        ['kuryer.net', 'kuryer-net'], ['wagon.az', 'wagon-az'], ['faster.az', 'faster-az'],
     ];
 }
 
@@ -185,6 +203,32 @@ function seed_missing_keys(): void
         $g = explode('.', $key)[0];
         insert('texts', ['tkey' => $key, 'grp' => in_array($g, $groups, true) ? $g : 'other', 'sort' => $i, 'az' => $az, 'en' => $en, 'ru' => $ru]);
     }
+
+    migrate_old_images();
+}
+
+/*
+ * Sites installed while the pictures still came from the WordPress folder point to
+ * https://alomaster.com/wp-content/uploads/…, which no longer exists: switch them to public/assets/img. Runs once.
+ */
+function migrate_old_images(): void
+{
+    if (setting('img_migrated') === '1') return;
+    $local = static function (?string $v): ?string {
+        if (!preg_match('~^(?:https?:)?//(?:www\.)?alomaster\.com/wp-content/uploads/(.+)$~i', trim((string) $v), $m)) return null;
+        return OLD_IMAGES[$m[1]] ?? null;
+    };
+    foreach (rows('SELECT skey, value FROM settings') as $r) {
+        if ($new = $local($r['value'])) setting_set($r['skey'], $new);
+    }
+    if (setting('favicon') === '') setting_set('favicon', 'assets/img/favicon.png');
+    foreach (['slides' => 'image', 'partners' => 'logo'] as $table => $col) {
+        foreach (rows("SELECT id, $col FROM $table") as $r) {
+            if ($new = $local($r[$col])) q("UPDATE $table SET $col = ? WHERE id = ?", [$new, $r['id']]);
+        }
+    }
+    setting_set('img_migrated', '1');
+    settings_all(true);
 }
 
 /* Inserts everything that is missing. Safe to run again: existing rows are kept. */
@@ -208,7 +252,7 @@ function seed_all(): void
 
     if (!val('SELECT COUNT(*) FROM partners')) {
         foreach (seed_partners() as $n => [$name, $img]) {
-            insert('partners', ['name' => $name, 'logo' => OLD_UPLOADS . $img, 'url' => '', 'sort' => $n + 1, 'is_active' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            insert('partners', ['name' => $name, 'logo' => "assets/img/partners/$img.jpg", 'url' => '', 'sort' => $n + 1, 'is_active' => 1, 'created_at' => now(), 'updated_at' => now()]);
         }
     }
 }

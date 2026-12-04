@@ -48,6 +48,15 @@ switch ($reqPath) {
         exit;
 }
 
+// picture of the old WordPress site that now lives in public/assets/img
+if (str_starts_with($reqPath, 'wp-content/uploads/')) {
+    require_once ROOT . '/database/seed.php';
+    if ($new = OLD_IMAGES[substr($reqPath, 19)] ?? null) {
+        header('Location: ' . url($new), true, 301);
+        exit;
+    }
+}
+
 // a folder of public/ opened without the closing slash (/admin -> /admin/)
 if ($reqPath !== '' && !str_ends_with($reqPath, '/') && !str_contains($reqPath, '..') && is_file(PUBLIC_DIR . '/' . $reqPath . '/index.php')) {
     $qs = (string) ($_SERVER['QUERY_STRING'] ?? '');

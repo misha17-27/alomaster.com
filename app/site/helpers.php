@@ -38,8 +38,21 @@ const SITE_STATUS = [
 
 /* Pictures used when the setting is empty (Admin → Settings). */
 const SITE_DEFAULT_IMG = [
-    'about_img1' => 'assets/img/about-1.jpg',
-    'about_img2' => 'assets/img/about-2.jpg',
+    'about_img1' => 'assets/img/about-1.webp',
+    'about_img2' => 'assets/img/about-2.webp',
+];
+
+/* Inner pages: page key => text key of its name in the breadcrumbs (the same as in the page title area). */
+const SITE_CRUMBS = [
+    'about' => 'nav.about', 'services' => 'nav.services', 'tracking' => 'nav.tracking',
+    'partners' => 'nav.partners', 'price' => 'cta.price', 'contact' => 'nav.contact',
+];
+
+/* Addresses of the old WordPress site that have no twin of the same name: old address => new page. */
+const OLD_ROUTES = [
+    'servisin-izlenmesi' => 'izleme',
+    'ustunlukler' => 'haqqimizda',
+    'xidmetler/laptop-v-pc-servis-xidm-tl-rimiz' => 'xidmetler',
 ];
 
 /* ---------- links ---------- */
@@ -173,22 +186,70 @@ function service_points(string $body): array
     return $out;
 }
 
-/* Organization data for search engines (home and contact pages). */
+/*
+ * The company for search engines (home and contact pages). With an address (Admin → Settings) it is a LocalBusiness,
+ * which Google shows in local results; without one an Organization, because a LocalBusiness must have an address.
+ */
 function org_jsonld(): array
 {
+    $home = abs_url(url(''));
+    $addr = trim(setting('address_' . current_lang(), setting('address_az')));
     $d = [
         '@context' => 'https://schema.org',
-        '@type' => 'LocalBusiness',
+        '@type' => $addr !== '' ? 'LocalBusiness' : 'Organization',
+        '@id' => $home . '#org',
         'name' => setting('site_name', 'ALOMaster.com'),
-        'url' => abs_url(url('')),
+        'url' => $home,
         'description' => t('meta.desc1'),
     ];
     if ($logo = media_url(setting('logo'))) $d['logo'] = $d['image'] = abs_url($logo);
-    if ($tel = normalize_phone(setting('phone'))) $d['telephone'] = '+' . $tel;
+    $tel = normalize_phone(setting('phone'));
+    if ($tel) $d['telephone'] = '+' . $tel;
     if ($email = setting('email')) $d['email'] = $email;
-    if ($addr = setting('address_az')) $d['address'] = ['@type' => 'PostalAddress', 'streetAddress' => $addr, 'addressCountry' => 'AZ'];
+    if ($addr !== '') {
+        $d['address'] = ['@type' => 'PostalAddress', 'streetAddress' => preg_replace('/\s*\R\s*/u', ', ', $addr), 'addressCountry' => 'AZ'];
+    } elseif ($tel) {
+        $d['contactPoint'] = ['@type' => 'ContactPoint', 'telephone' => '+' . $tel, 'contactType' => 'customer service', 'availableLanguage' => ['az', 'ru', 'en']];
+    }
     if ($s = array_values(site_socials())) $d['sameAs'] = $s;
     return $d;
+}
+
+/* The site itself (home page): gives Google the site name shown above the results. */
+function website_jsonld(): array
+{
+    $home = abs_url(url(''));
+    return ['@context' => 'https://schema.org', '@type' => 'WebSite', '@id' => $home . '#website', 'name' => setting('site_name', 'ALOMaster.com'),
+        'url' => $home, 'inLanguage' => current_lang(), 'publisher' => ['@id' => $home . '#org']];
+}
+
+/* Breadcrumbs of an inner page: Home → the page (Google shows them instead of the bare address). */
+function breadcrumb_jsonld(string $name, string $path): array
+{
+    return ['@context' => 'https://schema.org', '@type' => 'BreadcrumbList', 'itemListElement' => [
+        ['@type' => 'ListItem', 'position' => 1, 'name' => t('nav.home'), 'item' => abs_url(lurl(''))],
+        ['@type' => 'ListItem', 'position' => 2, 'name' => $name, 'item' => abs_url(lurl($path))],
+    ]];
+}
+
+/*
+ * Picture for link previews (WhatsApp, Facebook, Telegram): the page's own one, else the one from Settings,
+ * else the first slide, else the logo. Not every messenger shows WebP, so a .jpg twin is taken when there is one.
+ * Returns the path inside public/ (or a full URL).
+ */
+function share_image(string $own = ''): string
+{
+    $path = $own;
+    if ($path === '') $path = setting('og_image');
+    if ($path === '') $path = (string) val('SELECT image FROM slides WHERE is_active = 1 ORDER BY sort, id');
+    if ($path === '') $path = setting('about_img1', SITE_DEFAULT_IMG['about_img1']);
+    if ($path === '') $path = setting('logo');
+    if (preg_match('~^(?!https?:|//)(.+)\.webp$~i', $path, $m)) {
+        foreach (['jpg', 'jpeg', 'png'] as $x) {
+            if (is_file(PUBLIC_DIR . '/' . ltrim($m[1], '/') . '.' . $x)) return $m[1] . '.' . $x;
+        }
+    }
+    return $path;
 }
 
 /* ---------- small HTML pieces ---------- */
@@ -288,6 +349,10 @@ function site_boot(): void
     if (is_installed() && setting('img_migrated') !== '1') {
         require_once ROOT . '/database/seed.php';
         migrate_old_images(); // first visit after the update: pictures from the old WordPress folder -> public/assets/img
+    }
+    if (is_installed() && setting('content_rev') !== CONTENT_REV) {
+        require_once ROOT . '/database/seed.php';
+        upgrade_content(); // first visit after an update: improved built-in texts, WebP pictures
     }
     if (!is_installed()) {
         http_response_code(503);

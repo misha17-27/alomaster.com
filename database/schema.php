@@ -1,6 +1,9 @@
 <?php
 /* Database schema. One definition, generated for MySQL/MariaDB or SQLite. "str!" = unique, "short" = VARCHAR(64) (indexable). */
 
+/* Version of the built-in content: a new value makes upgrade_content() (database/seed.php) run once. */
+const CONTENT_REV = '2026-12-06';
+
 const LANGS = ['az', 'ru', 'en']; // site languages, in the order of the switcher; the first one is the main language
 
 const ORDER_STATUSES = ['received', 'repair', 'waiting', 'returned', 'delivered'];

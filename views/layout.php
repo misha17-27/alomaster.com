@@ -11,9 +11,18 @@ $path = $page['path'] ?? '';
 $title = $page['title'] ?? t('meta.title');
 $desc = $page['desc'] ?? t('meta.desc1');
 $canon = abs_url(lurl($path));
-$img = media_url($page['image'] ?? '') ?: media_url(setting('og_image')) ?: media_url(setting('logo'));
+$is404 = $key === '404';
+// link preview picture (a full URL) and its size, so Facebook and WhatsApp show it on the first share
+$shareImg = share_image((string) ($page['image'] ?? ''));
+$img = media_url($shareImg);
+$imgSize = $img && !preg_match('~^(https?:)?//~i', $shareImg) ? @getimagesize(PUBLIC_DIR . '/' . ltrim($shareImg, '/')) : false;
 $locales = ['az' => 'az_AZ', 'en' => 'en_US', 'ru' => 'ru_RU'];
 $siteName = setting('site_name', 'ALOMaster.com');
+// structured data: the page's own (one object or a list), plus breadcrumbs on inner pages
+$jsonld = $page['jsonld'] ?? [];
+if (isset($jsonld['@type'])) $jsonld = [$jsonld];
+if (isset(SITE_CRUMBS[$key])) $jsonld[] = breadcrumb_jsonld(t(SITE_CRUMBS[$key]), $path);
+$fonts = 'https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap';
 $phone = setting('phone');
 $phone2 = setting('phone2');
 $email = setting('email');
@@ -33,22 +42,31 @@ if (isset($_GET['sorgu']) && empty($GLOBALS['site_inline_form'])) $toast = $_GET
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?></title>
 <meta name="description" content="<?= e($desc) ?>">
-<?php if (!empty($page['noindex'])): ?>
-<meta name="robots" content="noindex, follow">
-<?php endif; ?>
+<meta name="robots" content="<?= !empty($page['noindex']) ? 'noindex, follow' : 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1' ?>">
+<?php if (!$is404): /* a missing address has no address of its own to name */ ?>
 <link rel="canonical" href="<?= e($canon) ?>">
 <?php foreach (LANGS as $l): ?>
 <link rel="alternate" hreflang="<?= $l ?>" href="<?= e(abs_url(lurl($path, $l))) ?>">
 <?php endforeach; ?>
 <link rel="alternate" hreflang="x-default" href="<?= e(abs_url(lurl($path, 'az'))) ?>">
+<?php endif; ?>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="<?= e($siteName) ?>">
 <meta property="og:title" content="<?= e($title) ?>">
 <meta property="og:description" content="<?= e($desc) ?>">
+<?php if (!$is404): ?>
 <meta property="og:url" content="<?= e($canon) ?>">
+<?php endif; ?>
 <meta property="og:locale" content="<?= $locales[$lang] ?>">
+<?php foreach (LANGS as $l): if ($l !== $lang): ?>
+<meta property="og:locale:alternate" content="<?= $locales[$l] ?>">
+<?php endif; endforeach; ?>
 <?php if ($img): ?>
 <meta property="og:image" content="<?= e(abs_url($img)) ?>">
+<?php if ($imgSize): ?>
+<meta property="og:image:width" content="<?= (int) $imgSize[0] ?>">
+<meta property="og:image:height" content="<?= (int) $imgSize[1] ?>">
+<?php endif; ?>
 <?php endif; ?>
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0B1B33">
@@ -58,15 +76,17 @@ if (isset($_GET['sorgu']) && empty($GLOBALS['site_inline_form'])) $toast = $_GET
 <?php endif; ?>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<?php /* the web font does not hold up the first paint: the text shows at once in a fallback of the same size (site.css) */ ?>
+<link rel="preload" as="style" href="<?= e($fonts) ?>" onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="<?= e($fonts) ?>"></noscript>
 <link rel="stylesheet" href="<?= e(asset('assets/css/site.css')) ?>">
 <?php if (!empty($page['preload'])): ?>
 <link rel="preload" as="image" href="<?= e($page['preload']) ?>" fetchpriority="high">
 <?php endif; ?>
 <script>document.documentElement.classList.add('js')</script>
-<?php if (!empty($page['jsonld'])): ?>
-<script type="application/ld+json"><?= json_encode($page['jsonld'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
-<?php endif; ?>
+<?php foreach ($jsonld as $ld): ?>
+<script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
+<?php endforeach; ?>
 <?= setting('head_code') ?>
 
 </head>

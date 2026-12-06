@@ -11,7 +11,7 @@ $features = [
 <section class="section about" id="haqqimizda">
   <div class="container about-grid">
     <div class="about-media reveal">
-      <img class="am-1" src="<?= e(site_img('about_img1')) ?>" alt="<?= e(t('alt.hdd')) ?>" loading="lazy" width="560" height="504">
+      <img class="am-1" src="<?= e(site_img('about_img1')) ?>" alt="<?= e(t('alt.hdd')) ?>"<?= $full ? ' fetchpriority="high"' : ' loading="lazy"' ?> width="560" height="504">
       <img class="am-2" src="<?= e(site_img('about_img2')) ?>" alt="<?= e(t('alt.paste')) ?>" loading="lazy" width="290" height="290">
       <div class="am-badge"><b><?= e(t('about.f3')) ?></b><?= e(t('about.f3short')) ?></div>
     </div>

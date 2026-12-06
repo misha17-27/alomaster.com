@@ -9,7 +9,8 @@
  *   /api/track   /api/price-request JSON / form handlers
  *   /install                        first installation
  *
- * Old addresses (xidmetler.php, ?lang=en, index.php, /az/…) are sent to the new ones with a permanent redirect.
+ * Old addresses (xidmetler.php, ?lang=en, index.php, /az/…, pages of the WordPress site) are sent to the new ones
+ * with a permanent redirect.
  * Runs in the global scope on purpose: the API and installer scripts are plain scripts.
  */
 require_once dirname(__DIR__) . '/bootstrap.php';
@@ -44,8 +45,24 @@ switch ($reqPath) {
         echo view('sitemap');
         exit;
     case 'sitemap.php':
+    case 'sitemap_index.xml': // sitemaps of the old WordPress site (Yoast), may still be in Search Console
+    case 'page-sitemap.xml':
+    case 'post-sitemap.xml':
+    case 'wp-sitemap.xml':
         header('Location: ' . url('sitemap.xml'), true, 301);
         exit;
+    case 'favicon.ico': // browsers and search engines ask for it at the root
+        if (is_installed() && ($fav = setting('favicon')) !== '' && !preg_match('~^(https?:)?//~i', $fav)) {
+            header('Location: ' . url(ltrim($fav, '/')), true, 301);
+            exit;
+        }
+        break;
+}
+
+// pages of the old WordPress site whose address changed
+if (isset(OLD_ROUTES[trim($reqPath, '/')])) {
+    header('Location: ' . lurl(OLD_ROUTES[trim($reqPath, '/')], 'az'), true, 301);
+    exit;
 }
 
 // picture of the old WordPress site that now lives in public/assets/img

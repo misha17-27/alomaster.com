@@ -13,6 +13,7 @@ echo '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
 <?php foreach (LANGS as $alt): ?>
     <xhtml:link rel="alternate" hreflang="<?= $alt ?>" href="<?= e(abs_url(lurl($route, $alt))) ?>"/>
 <?php endforeach; ?>
+    <xhtml:link rel="alternate" hreflang="x-default" href="<?= e(abs_url(lurl($route, 'az'))) ?>"/>
     <lastmod><?= $lastmod ?></lastmod>
     <priority><?= $priority[$route] ?? '0.5' ?></priority>
   </url>

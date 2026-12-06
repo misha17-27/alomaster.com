@@ -4,7 +4,7 @@ $slides = site_slides();
 if (!$slides) {
     // every slide is hidden in the admin: show one built from the site texts
     $slides = [[
-        'image' => site_img('about_img1'),
+        'image' => setting('about_img1', SITE_DEFAULT_IMG['about_img1']),
         'eyebrow_az' => t('hero.devices'), 'title_az' => t('about.slogan2'), 'text_az' => t('about.text'),
         'btn1_text_az' => t('cta.price'), 'btn1_url' => 'qiymet-sorgusu',
         'btn2_text_az' => t('cta.services'), 'btn2_url' => 'xidmetler',
@@ -15,9 +15,9 @@ $prefix = strtoupper(setting('order_prefix', 'ALM-'));
 
 $page['title'] = t('meta.title');
 $page['desc'] = t('meta.desc1');
-$page['image'] = $first;
+$page['image'] = (string) ($slides[0]['image'] ?? ''); // link preview: the first slide
 $page['preload'] = $first;
-$page['jsonld'] = org_jsonld();
+$page['jsonld'] = [website_jsonld(), org_jsonld()];
 ?>
 <section class="hero" id="slider" data-slider>
   <div class="container hero-grid">
@@ -48,7 +48,7 @@ $page['jsonld'] = org_jsonld();
       <?php if (count($slides) > 1): ?>
         <div class="hero-nav">
           <?php foreach ($slides as $i => $s): ?>
-            <button type="button"<?= $i === 0 ? ' class="is-active"' : '' ?> aria-label="<?= e(loc($s, 'eyebrow') ?: sprintf('%02d', $i + 1)) ?>">
+            <button type="button"<?= $i === 0 ? ' class="is-active"' : '' ?> aria-label="<?= e(sprintf('%02d', $i + 1) . (($eb = loc($s, 'eyebrow')) !== '' ? ' · ' . $eb : '')) ?>">
               <span class="bar"><i></i></span><span class="hn-t"><?= sprintf('%02d', $i + 1) ?> · <?= e(loc($s, 'eyebrow')) ?></span>
             </button>
           <?php endforeach; ?>

@@ -47,8 +47,8 @@ function seed_settings(): array
         'youtube'       => '',
         'telegram'      => '',
         'linkedin'      => '',
-        'about_img1'    => 'assets/img/about-1.jpg',
-        'about_img2'    => 'assets/img/about-2.jpg',
+        'about_img1'    => 'assets/img/about-1.webp',
+        'about_img2'    => 'assets/img/about-2.webp',
         'logo'          => 'assets/img/logo.png',
         'logo_light'    => '',
         'favicon'       => 'assets/img/favicon.png',
@@ -74,6 +74,26 @@ Onlayn izləmək üçün: {link}",
         'body_code'     => '',
     ];
 }
+
+/*
+ * Built-in texts whose wording was improved: key => the old [az, en, ru]. upgrade_content() gives the new wording
+ * to a row that still holds the old one; texts changed in the admin stay as they are.
+ */
+const TEXT_REWORDED = [
+    'meta.title' => ['ALOMaster.com — Kompüter və noutbuk təmiri, onlayn izləmə', 'ALOMaster.com — Computer & laptop repair with online tracking', 'ALOMaster.com — Ремонт компьютеров и ноутбуков с онлайн-отслеживанием'],
+    'meta.desc1' => ['ALOMaster.com — rəsmi və peşəkar servis mərkəzlərini birləşdirən onlayn texniki xidmət platforması. Kompüter, noutbuk, planşet, monitor və printer təmiri, təmirin onlayn izlənməsi.', 'ALOMaster.com is an online technical service platform uniting official and professional service centers. Computer, laptop, tablet, monitor and printer repair with online repair tracking.', 'ALOMaster.com — онлайн-платформа технического сервиса, объединяющая официальные и профессиональные сервисные центры. Ремонт компьютеров, ноутбуков, планшетов, мониторов и принтеров с онлайн-отслеживанием.'],
+    'meta.about' => ['Haqqımızda — ALOMaster.com', 'About us — ALOMaster.com', 'О нас — ALOMaster.com'],
+    'meta.aboutDesc' => ['ALOMaster.com rəsmi və peşəkar servis mərkəzlərini birləşdirən onlayn texniki xidmət platformasıdır: şəffaf qiymət, onlayn izləmə, ünvandan təhvil və çatdırılma.', 'ALOMaster.com is an online technical service platform uniting official and professional service centers: transparent pricing, online tracking, pickup and delivery.', 'ALOMaster.com — онлайн-платформа технического сервиса, объединяющая официальные и профессиональные сервисные центры: прозрачные цены, онлайн-отслеживание, забор и доставка техники.'],
+    'meta.servicesDesc' => ['Diaqnostika, format və proqramlar, ehtiyat hissələrinin dəyişdirilməsi, termal pasta, batareya, SSD, data recovery, şəbəkə və PC Build — ALOMaster.com xidmətləri.', 'Diagnostics, OS and software setup, parts replacement, thermal paste, batteries, SSD upgrades, data recovery, networking and custom PC builds — ALOMaster.com services.', 'Диагностика, установка ОС и программ, замена комплектующих, термопаста, батареи, SSD, восстановление данных, сети и сборка ПК — услуги ALOMaster.com.'],
+    'meta.tracking' => ['Sifarişin izlənməsi — ALOMaster.com', 'Order tracking — ALOMaster.com', 'Отслеживание заказа — ALOMaster.com'],
+    'meta.trackingDesc' => ['İzləmə kodunu daxil edin və cihazınızın təmir statusunu, görülən işləri və qiyməti onlayn yoxlayın.', 'Enter your tracking code to check your device’s repair status, the work done and the cost online.', 'Введите код отслеживания и проверьте онлайн статус ремонта, выполненные работы и стоимость.'],
+    'meta.partners' => ['Əməkdaşlar — ALOMaster.com', 'Partners — ALOMaster.com', 'Партнёры — ALOMaster.com'],
+    'meta.partnersDesc' => ['ALOMaster.com ilə əməkdaşlıq edən və bizə etibar edən şirkətlər.', 'Companies that work with ALOMaster.com and trust us.', 'Компании, которые сотрудничают с ALOMaster.com и доверяют нам.'],
+    'meta.price' => ['Qiymət sorğusu — ALOMaster.com', 'Get a quote — ALOMaster.com', 'Запрос цены — ALOMaster.com'],
+    'meta.priceDesc' => ['Cihazınızın problemini yazın — diaqnostikadan sonra təmirin qiymətini sizinlə razılaşdıraq.', 'Describe your device’s problem — after diagnostics we agree the repair price with you.', 'Опишите проблему устройства — после диагностики мы согласуем с вами стоимость ремонта.'],
+    'meta.contact' => ['Əlaqə — ALOMaster.com', 'Contact — ALOMaster.com', 'Контакты — ALOMaster.com'],
+    'meta.contactDesc' => ['ALOMaster.com ilə əlaqə: telefon, WhatsApp, e-mail və iş saatları.', 'Contact ALOMaster.com: phone, WhatsApp, e-mail and working hours.', 'Контакты ALOMaster.com: телефон, WhatsApp, e-mail и часы работы.'],
+];
 
 function seed_texts(): array
 {
@@ -107,18 +127,18 @@ function seed_texts(): array
         'trk.waMsg'     => ['Salam! Sifarişimlə bağlı yazıram. İzləmə kodu: {code}', 'Hello! I am writing about my order. Tracking code: {code}', 'Здравствуйте! Пишу по поводу заказа. Код отслеживания: {code}'],
 
         // SEO for the inner pages
-        'meta.about'        => ['Haqqımızda — ALOMaster.com', 'About us — ALOMaster.com', 'О нас — ALOMaster.com'],
-        'meta.aboutDesc'    => ['ALOMaster.com rəsmi və peşəkar servis mərkəzlərini birləşdirən onlayn texniki xidmət platformasıdır: şəffaf qiymət, onlayn izləmə, ünvandan təhvil və çatdırılma.', 'ALOMaster.com is an online technical service platform uniting official and professional service centers: transparent pricing, online tracking, pickup and delivery.', 'ALOMaster.com — онлайн-платформа технического сервиса, объединяющая официальные и профессиональные сервисные центры: прозрачные цены, онлайн-отслеживание, забор и доставка техники.'],
+        'meta.about'        => ['Haqqımızda — texniki xidmət platforması | ALOMaster.com', 'About us — online tech repair platform | ALOMaster.com', 'О нас — онлайн-платформа ремонта техники | ALOMaster.com'],
+        'meta.aboutDesc'    => ['ALOMaster.com rəsmi və peşəkar servis mərkəzlərini birləşdirir: şəffaf qiymət, təmirin onlayn izlənməsi, ünvandan təhvil alma və çatdırılma.', 'ALOMaster.com unites official and professional service centers: transparent prices, online repair tracking, pickup and delivery to your door.', 'ALOMaster.com объединяет официальные и профессиональные сервисные центры: прозрачные цены, онлайн-отслеживание, забор и доставка техники.'],
         'meta.services'     => ['Xidmətlər — kompüter və noutbuk təmiri | ALOMaster.com', 'Services — computer & laptop repair | ALOMaster.com', 'Услуги — ремонт компьютеров и ноутбуков | ALOMaster.com'],
-        'meta.servicesDesc' => ['Diaqnostika, format və proqramlar, ehtiyat hissələrinin dəyişdirilməsi, termal pasta, batareya, SSD, data recovery, şəbəkə və PC Build — ALOMaster.com xidmətləri.', 'Diagnostics, OS and software setup, parts replacement, thermal paste, batteries, SSD upgrades, data recovery, networking and custom PC builds — ALOMaster.com services.', 'Диагностика, установка ОС и программ, замена комплектующих, термопаста, батареи, SSD, восстановление данных, сети и сборка ПК — услуги ALOMaster.com.'],
-        'meta.tracking'     => ['Sifarişin izlənməsi — ALOMaster.com', 'Order tracking — ALOMaster.com', 'Отслеживание заказа — ALOMaster.com'],
-        'meta.trackingDesc' => ['İzləmə kodunu daxil edin və cihazınızın təmir statusunu, görülən işləri və qiyməti onlayn yoxlayın.', 'Enter your tracking code to check your device’s repair status, the work done and the cost online.', 'Введите код отслеживания и проверьте онлайн статус ремонта, выполненные работы и стоимость.'],
-        'meta.partners'     => ['Əməkdaşlar — ALOMaster.com', 'Partners — ALOMaster.com', 'Партнёры — ALOMaster.com'],
-        'meta.partnersDesc' => ['ALOMaster.com ilə əməkdaşlıq edən və bizə etibar edən şirkətlər.', 'Companies that work with ALOMaster.com and trust us.', 'Компании, которые сотрудничают с ALOMaster.com и доверяют нам.'],
-        'meta.price'        => ['Qiymət sorğusu — ALOMaster.com', 'Get a quote — ALOMaster.com', 'Запрос цены — ALOMaster.com'],
-        'meta.priceDesc'    => ['Cihazınızın problemini yazın — diaqnostikadan sonra təmirin qiymətini sizinlə razılaşdıraq.', 'Describe your device’s problem — after diagnostics we agree the repair price with you.', 'Опишите проблему устройства — после диагностики мы согласуем с вами стоимость ремонта.'],
-        'meta.contact'      => ['Əlaqə — ALOMaster.com', 'Contact — ALOMaster.com', 'Контакты — ALOMaster.com'],
-        'meta.contactDesc'  => ['ALOMaster.com ilə əlaqə: telefon, WhatsApp, e-mail və iş saatları.', 'Contact ALOMaster.com: phone, WhatsApp, e-mail and working hours.', 'Контакты ALOMaster.com: телефон, WhatsApp, e-mail и часы работы.'],
+        'meta.servicesDesc' => ['Diaqnostika, format və proqramlar, hissələrin dəyişdirilməsi, termal pasta, batareya, SSD, data recovery, şəbəkə və PC Build — ALOMaster.com.', 'Diagnostics, OS and software setup, parts replacement, thermal paste, batteries, SSD upgrades, data recovery, networking and custom PC builds.', 'Диагностика, установка ОС и программ, замена комплектующих, термопаста, батареи, SSD, восстановление данных, сети и сборка ПК — услуги ALOMaster.com.'],
+        'meta.tracking'     => ['Təmirin onlayn izlənməsi — sifariş statusu | ALOMaster.com', 'Track your repair online — order status | ALOMaster.com', 'Отслеживание ремонта онлайн — статус заказа | ALOMaster.com'],
+        'meta.trackingDesc' => ['İzləmə kodunu daxil edin və cihazınızın təmir statusunu, görülən işləri, dəyişdirilən hissələri və yekun qiyməti onlayn yoxlayın.', 'Enter your tracking code to check your device’s repair status, the work done, replaced parts and the final cost online at any time.', 'Введите код отслеживания и проверьте онлайн статус ремонта, выполненные работы, заменённые детали и итоговую стоимость.'],
+        'meta.partners'     => ['Əməkdaşlar — tərəfdaş şirkətlər | ALOMaster.com', 'Partners — companies we work with | ALOMaster.com', 'Партнёры — компании, с которыми мы работаем | ALOMaster.com'],
+        'meta.partnersDesc' => ['ALOMaster.com ilə əməkdaşlıq edən və bizə etibar edən şirkətlər. Tərəfdaşlarımızla tanış olun və onların saytlarına keçid edin.', 'Companies that work with ALOMaster.com and trust us. Meet our partners and visit their websites to learn more about them.', 'Компании, которые сотрудничают с ALOMaster.com и доверяют нам. Познакомьтесь с нашими партнёрами и перейдите на их сайты.'],
+        'meta.price'        => ['Təmirin qiymətini öyrənin — qiymət sorğusu | ALOMaster.com', 'Get a repair quote — price request | ALOMaster.com', 'Узнать стоимость ремонта — запрос цены | ALOMaster.com'],
+        'meta.priceDesc'    => ['Cihazınızın problemini yazın: diaqnostikadan sonra təmirin qiymətini sizinlə razılaşdırırıq. Kompüter, noutbuk, planşet və printer təmiri.', 'Describe your device’s problem: after diagnostics we agree the repair price with you. Computer, laptop, tablet, monitor and printer repair.', 'Опишите проблему устройства: после диагностики мы согласуем с вами стоимость ремонта. Ремонт компьютеров, ноутбуков, планшетов и принтеров.'],
+        'meta.contact'      => ['Əlaqə — telefon, WhatsApp və iş saatları | ALOMaster.com', 'Contact us — phone, WhatsApp, hours | ALOMaster.com', 'Контакты — телефон, WhatsApp, часы работы | ALOMaster.com'],
+        'meta.contactDesc'  => ['ALOMaster.com ilə əlaqə: telefon, WhatsApp, e-mail və iş saatları. Kompüter, noutbuk və digər texnikanın təmiri üçün bizə yazın.', 'Contact ALOMaster.com by phone, WhatsApp or e-mail and see our working hours. Write or call us about computer and laptop repair.', 'Свяжитесь с ALOMaster.com по телефону, в WhatsApp или по e-mail. Напишите или позвоните нам по ремонту компьютеров и ноутбуков.'],
         'meta.404'          => ['Səhifə tapılmadı — ALOMaster.com', 'Page not found — ALOMaster.com', 'Страница не найдена — ALOMaster.com'],
 
         // inner pages
@@ -219,6 +239,41 @@ function seed_missing_keys(): void
     }
 
     migrate_old_images();
+    upgrade_content();
+}
+
+/*
+ * One-time upgrade of the content after a code update (setting content_rev): built-in texts get their improved
+ * wording, built-in pictures their lighter WebP twins. Whatever was changed in the admin stays as it is.
+ */
+function upgrade_content(): void
+{
+    if (setting('content_rev') === CONTENT_REV) return;
+    foreach (TEXT_REWORDED as $key => $old) {
+        $new = seed_texts()[$key] ?? null;
+        $r = row('SELECT id, az, en, ru FROM texts WHERE tkey = ?', [$key]);
+        if (!$new || !$r) continue;
+        $upd = [];
+        foreach (['az', 'en', 'ru'] as $i => $l) {
+            if (trim(str_replace("\r\n", "\n", (string) $r[$l])) === $old[$i] && $new[$i] !== $old[$i]) $upd[$l] = $new[$i];
+        }
+        if ($upd) update('texts', $upd, (int) $r['id']);
+    }
+    // assets/img/x.jpg -> assets/img/x.webp when the WebP twin is there (the .jpg stays for old links and link previews)
+    $webp = static function (?string $v): ?string {
+        if (!preg_match('~^(assets/img/.+)\.(?:jpe?g|png)$~i', (string) $v, $m)) return null;
+        return is_file(PUBLIC_DIR . '/' . $m[1] . '.webp') ? $m[1] . '.webp' : null;
+    };
+    foreach (['about_img1', 'about_img2'] as $k) {
+        if ($n = $webp(setting($k))) setting_set($k, $n);
+    }
+    foreach ([['slides', 'image'], ['partners', 'logo']] as [$table, $col]) {
+        foreach (rows("SELECT id, $col FROM $table") as $r) {
+            if ($n = $webp($r[$col])) update($table, [$col => $n], (int) $r['id']);
+        }
+    }
+    setting_set('content_rev', CONTENT_REV);
+    settings_all(true);
 }
 
 /*
@@ -266,7 +321,7 @@ function seed_all(): void
 
     if (!val('SELECT COUNT(*) FROM partners')) {
         foreach (seed_partners() as $n => [$name, $img]) {
-            insert('partners', ['name' => $name, 'logo' => "assets/img/partners/$img.jpg", 'url' => '', 'sort' => $n + 1, 'is_active' => 1, 'created_at' => now(), 'updated_at' => now()]);
+            insert('partners', ['name' => $name, 'logo' => "assets/img/partners/$img.webp", 'url' => '', 'sort' => $n + 1, 'is_active' => 1, 'created_at' => now(), 'updated_at' => now()]);
         }
     }
 }

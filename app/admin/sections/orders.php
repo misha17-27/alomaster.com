@@ -3,7 +3,7 @@
 
 function order_with_customer(int $id): ?array
 {
-    return row('SELECT o.*, c.name AS cname, c.phone AS cphone FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = ?', [$id]);
+    return row('SELECT o.*, c.name AS cname, c.phone AS cphone, c.email AS cemail, c.lang AS clang FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.id = ?', [$id]);
 }
 
 function log_status(int $orderId, string $status, string $note = ''): void
@@ -11,10 +11,59 @@ function log_status(int $orderId, string $status, string $note = ''): void
     insert('order_logs', ['order_id' => $orderId, 'status' => $status, 'note' => $note, 'admin_id' => current_admin()['id'] ?? 0, 'created_at' => now()]);
 }
 
-function tracking_link(string $code): string
+/* Full address of a site page, e.g. site_link('izleme') -> https://alomaster.com/izleme */
+function site_link(string $path = ''): string
 {
     $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-    return $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'alomaster.com') . url('izleme?kod=' . rawurlencode($code));
+    return $scheme . '://' . ($_SERVER['HTTP_HOST'] ?? 'alomaster.com') . url($path);
+}
+
+/* Tracking page of the order, in the customer's language (az has no prefix: /izleme, /ru/izleme, /en/izleme). */
+function tracking_link(string $code, string $lang = 'az'): string
+{
+    return site_link(($lang !== 'az' && in_array($lang, LANGS, true) ? $lang . '/' : '') . 'izleme?kod=' . rawurlencode($code));
+}
+
+/*
+ * Letter to the customer about the order, in the customer's language: "device received" for a new order,
+ * otherwise "status changed". Texts: Admin → Pages → Shared texts → «Письма клиенту о заказе».
+ * Returns null when the customer has no e-mail, else ['ok', 'error', 'to'].
+ */
+function order_mail(int $id, bool $isNew): ?array
+{
+    $o = order_with_customer($id);
+    $to = trim((string) ($o['cemail'] ?? ''));
+    if (!$o || !filter_var($to, FILTER_VALIDATE_EMAIL)) return null;
+    $lang = in_array($o['clang'] ?? '', LANGS, true) ? $o['clang'] : 'az';
+    $status = status_label($o['status'], $lang);
+    // texts from the editor: <br> is a line break, <1>…</1> highlight marks mean nothing in a letter
+    $txt = fn(string $key) => trim(strtr(preg_replace('~</?\d>~', '', preg_replace('~<br\s*/?>~i', "\n", t($key, $lang))), [
+        '{name}' => trim((string) $o['cname']), '{device}' => trim((string) $o['device']), '{code}' => (string) $o['code'], '{status}' => $status,
+    ]));
+
+    $facts = [t('trk.code', $lang) . ': ' . $o['code'], t('trk.device', $lang) . ': ' . trim((string) $o['device']), t('trk.status', $lang) . ': ' . $status];
+    if ($o['status'] === 'waiting' && trim((string) $o['wait_reason']) !== '') $facts[] = t('trk.reason', $lang) . ': ' . trim((string) $o['wait_reason']);
+    if ($o['total_cost'] !== null && $o['total_cost'] !== '' && (float) $o['total_cost'] > 0) $facts[] = t('trk.cost', $lang) . ': ' . money($o['total_cost']);
+    $contacts = implode(' · ', array_filter([trim(setting('phone')), trim(setting('email'))]));
+
+    $body = $txt($isNew ? 'mail.newText' : 'mail.statusText') . "\n\n" . implode("\n", $facts)
+        . "\n\n" . $txt('mail.link') . "\n" . tracking_link((string) $o['code'], $lang)
+        . "\n\n" . $txt('mail.sign') . "\n" . ($contacts !== '' ? $contacts . "\n" : '') . site_link($lang === 'az' ? '' : $lang);
+    $res = send_mail($to, $txt($isNew ? 'mail.newSubj' : 'mail.statusSubj'), $body, trim(setting('email')));
+    return $res + ['to' => $to];
+}
+
+/* History note, plus "✉ address" when the customer got a letter about this status (the history is never shown to the customer). */
+function log_note(string $note, ?array $sent): string
+{
+    return trim($note . (!empty($sent['ok']) ? ($note !== '' ? ' · ' : '') . '✉ ' . $sent['to'] : ''));
+}
+
+function flash_mail(?array $sent): void
+{
+    if ($sent === null) return;
+    if ($sent['ok']) flash('success', __('Письмо клиенту отправлено: :e', ['e' => $sent['to']]));
+    else flash('error', __('Письмо клиенту (:mail) не отправлено: :why Проверьте настройки в разделе «Почта (SMTP)».', ['mail' => $sent['to'], 'why' => $sent['error']]));
 }
 
 function order_wa_text(array $o): string
@@ -40,12 +89,15 @@ if (is_post() && $action === 'save') {
     $old = $id ? row('SELECT * FROM orders WHERE id = ?', [$id]) : null;
     $name = str_cut(post('customer_name'), 190);
     $phone = str_cut(post('customer_phone'), 60);
+    $email = str_cut(post('customer_email'), 190);
+    $mlang = in_array(post('customer_lang'), LANGS, true) ? post('customer_lang') : 'az';
     $code = normalize_code(post('code'));
     $status = in_array(post('status'), ORDER_STATUSES, true) ? post('status') : 'received';
     $errors = [];
 
     if ($name === '') $errors[] = __('Укажите имя клиента.');
     if (normalize_phone($phone) === '') $errors[] = __('Укажите телефон клиента.');
+    if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) $errors[] = __('Неверный e-mail клиента.');
     if (post('device') === '') $errors[] = __('Укажите марку и модель устройства.');
     if ($code === '') $code = $old['code'] ?? generate_order_code();
     if (val('SELECT COUNT(*) FROM orders WHERE code = ? AND id <> ?', [$code, $id])) $errors[] = __('Код :c уже используется.', ['c' => $code]);
@@ -65,10 +117,15 @@ if (is_post() && $action === 'save') {
     $cid = (int) post('customer_id');
     $picked = $cid ? row('SELECT * FROM customers WHERE id = ?', [$cid]) : null;
     if ($picked && $picked['phone_norm'] === normalize_phone($phone)) {
-        if ($picked['name'] !== $name || $picked['phone'] !== $phone) update('customers', ['name' => $name, 'phone' => $phone, 'updated_at' => now()], $cid);
+        $cu = ['name' => $name, 'phone' => $phone, 'email' => $email, 'lang' => $mlang];
     } else {
         $cid = find_or_create_customer($name, $phone);
+        $picked = row('SELECT * FROM customers WHERE id = ?', [$cid]);
+        // a customer found by phone keeps the stored e-mail unless a new one is typed
+        $cu = $email !== '' ? ['email' => $email, 'lang' => $mlang] : [];
     }
+    $cu = array_filter($cu, fn($val, $k) => (string) ($picked[$k] ?? '') !== $val, ARRAY_FILTER_USE_BOTH);
+    if ($cu) update('customers', $cu + ['updated_at' => now()], $cid);
 
     $data = [
         'code' => $code, 'customer_id' => $cid,
@@ -84,18 +141,26 @@ if (is_post() && $action === 'save') {
         'admin_note' => str_cut(post('admin_note'), 5000),
         'updated_at' => now(),
     ];
+    // the customer gets a letter about a new order and about every status change (when the box is ticked and there is an e-mail)
+    $notify = post('notify') === '1';
+    $sent = null;
     if ($old) {
         update('orders', $data, $id);
-        if ($old['status'] !== $status) log_status($id, $status, $data['wait_reason']);
+        if ($old['status'] !== $status) {
+            $sent = $notify ? order_mail($id, false) : null;
+            log_status($id, $status, log_note($data['wait_reason'], $sent));
+        }
         flash('success', __('Заказ :c сохранён.', ['c' => $code]));
     } else {
         $data['created_at'] = now();
         $id = insert('orders', $data);
-        log_status($id, $status, $data['wait_reason']);
+        $sent = $notify ? order_mail($id, true) : null;
+        log_status($id, $status, log_note($data['wait_reason'], $sent));
         $reqId = (int) post('from_request');
         if ($reqId) q("UPDATE price_requests SET order_id = ?, status = 'done' WHERE id = ?", [$id, $reqId]);
         flash('success', __('Заказ создан. Код отслеживания: :c', ['c' => $code]));
     }
+    flash_mail($sent);
     back_to('orders', ['action' => 'view', 'id' => $id]);
 }
 
@@ -107,8 +172,12 @@ if (is_post() && $action === 'status' && $id) {
         $upd = ['status' => $status, 'wait_reason' => $reason, 'updated_at' => now()];
         if ($status === 'delivered' && !$o['delivered_at']) $upd['delivered_at'] = date('Y-m-d');
         update('orders', $upd, $id);
-        log_status($id, $status, trim($reason . (post('note') !== '' ? ($reason ? ' — ' : '') . str_cut(post('note'), 1000) : '')));
+        // a letter only when the customer has something new to read: another status or a new reason for the hold
+        $changed = $o['status'] !== $status || ($status === 'waiting' && $reason !== trim((string) $o['wait_reason']));
+        $sent = $changed && post('notify') === '1' ? order_mail($id, false) : null;
+        log_status($id, $status, log_note(trim($reason . (post('note') !== '' ? ($reason ? ' — ' : '') . str_cut(post('note'), 1000) : '')), $sent));
         flash('success', __('Статус обновлён.'));
+        flash_mail($sent);
     }
     back_to('orders', ['action' => 'view', 'id' => $id]);
 }
@@ -139,6 +208,7 @@ if ($action === 'print' && $id && ($o = order_with_customer($id))) {
   <table class="rc-table">
     <tr><th>Müştəri</th><td><?= e($o['cname']) ?></td></tr>
     <tr><th>Telefon</th><td><?= e($o['cphone']) ?></td></tr>
+    <?php if ($o['cemail']): ?><tr><th>E-poçt</th><td><?= e($o['cemail']) ?></td></tr><?php endif; ?>
     <tr><th>Texnika (marka, model)</th><td><?= e($o['device']) ?></td></tr>
     <tr><th>Qəbul tarixi</th><td><?= e(fmt_date($o['received_at'])) ?></td></tr>
     <tr><th>Problem</th><td><?= nl2br(e($o['problem'])) ?></td></tr>
@@ -208,7 +278,8 @@ if ($action === 'view' && $id) {
           <div class="card-head"><h2><?= e(__('Клиент')) ?></h2></div>
           <div class="person">
             <span class="avatar avatar-lg"><?= e(mb_strtoupper(mb_substr($o['cname'] ?: '?', 0, 1))) ?></span>
-            <div><b><?= e($o['cname'] ?: '—') ?></b><a href="<?= e(tel_href($o['cphone'])) ?>"><?= e($o['cphone']) ?></a></div>
+            <div><b><?= e($o['cname'] ?: '—') ?></b><a href="<?= e(tel_href($o['cphone'])) ?>"><?= e($o['cphone']) ?></a>
+              <?php if ($o['cemail']): ?><a href="mailto:<?= e($o['cemail']) ?>"><?= e($o['cemail']) ?></a><?php endif; ?></div>
           </div>
           <div class="btn-row">
             <?= btn(aurl('customers', ['action' => 'view', 'id' => $o['customer_id']]), $other ? __('Все заказы клиента (:n)', ['n' => $other + 1]) : __('Карточка клиента'), 'customers', 'btn-ghost btn-sm') ?>
@@ -225,6 +296,11 @@ if ($action === 'view' && $id) {
               <?= field_textarea('wait_reason', __('Причина ожидания (видна клиенту)'), $o['wait_reason'], ['rows' => 2, 'placeholder' => __('Например: ожидаем поставку детали')]) ?>
             </div>
             <?= field_text('note', __('Комментарий в историю (необязательно)'), '') ?>
+            <?php if ($o['cemail']): ?>
+              <?= field_check('notify', __('Сообщить клиенту по e-mail'), true, $o['cemail'] . ' · ' . strtoupper(in_array($o['clang'], LANGS, true) ? $o['clang'] : 'az')) ?>
+            <?php else: ?>
+              <p class="hint"><?= e(__('У клиента нет e-mail, поэтому письма о статусе не отправляются.')) ?> <a class="link" href="<?= e(aurl('orders', ['action' => 'edit', 'id' => $id])) ?>"><?= e(__('Добавить e-mail')) ?></a></p>
+            <?php endif; ?>
             <button class="btn btn-primary btn-block" type="submit"><?= icon('check') ?><span><?= e(__('Обновить статус')) ?></span></button>
           </form>
         </section>
@@ -255,15 +331,18 @@ if ($action === 'view' && $id) {
 if ($action === 'new' || ($action === 'edit' && $id)) {
     $o = $id ? order_with_customer($id) : null;
     if ($action === 'edit' && !$o) { flash('error', __('Заказ не найден.')); back_to('orders'); }
-    $v = $o ? $o + ['customer_name' => $o['cname'], 'customer_phone' => $o['cphone']] : [
+    $v = $o ? $o + ['customer_name' => $o['cname'], 'customer_phone' => $o['cphone'], 'customer_email' => $o['cemail'], 'customer_lang' => $o['clang']] : [
         'code' => generate_order_code(), 'received_at' => date('Y-m-d'), 'status' => 'received',
     ];
     if (!$o && ($rid = (int) ($_GET['from_request'] ?? 0)) && ($rq = row('SELECT * FROM price_requests WHERE id = ?', [$rid]))) {
+        // a known customer (same phone) keeps their e-mail
+        $known = row('SELECT * FROM customers WHERE phone_norm = ? ORDER BY id LIMIT 1', [normalize_phone($rq['phone'])]);
         $v += ['customer_name' => $rq['name'], 'customer_phone' => $rq['phone'], 'device' => $rq['device'],
+            'customer_email' => $known['email'] ?? '', 'customer_lang' => ($known['lang'] ?? '') ?: $rq['lang'],
             'problem' => trim($rq['problem'] . ($rq['message'] ? "\n\n" . $rq['message'] : '')), 'from_request' => $rid];
     }
     if (!$o && ($cid = (int) ($_GET['customer'] ?? 0)) && ($c = row('SELECT * FROM customers WHERE id = ?', [$cid]))) {
-        $v += ['customer_id' => $cid, 'customer_name' => $c['name'], 'customer_phone' => $c['phone']];
+        $v += ['customer_id' => $cid, 'customer_name' => $c['name'], 'customer_phone' => $c['phone'], 'customer_email' => $c['email'], 'customer_lang' => $c['lang']];
     }
     if (!empty($_SESSION['_old'])) { $v = array_merge($v, $_SESSION['_old']); unset($_SESSION['_old']); }
 
@@ -287,6 +366,11 @@ if ($action === 'new' || ($action === 'edit' && $id)) {
               <div class="ac-list" hidden></div>
             </div>
           </div>
+          <div class="cols-2">
+            <?= field_text('customer_email', __('E-mail клиента'), $v['customer_email'] ?? '', ['type' => 'email', 'placeholder' => 'ad@example.com', 'spellcheck' => 'false'],
+                e(__('Необязательно. Сюда приходят письма о приёме устройства и о каждой смене статуса.'))) ?>
+            <?= field_select('customer_lang', __('Язык писем клиенту'), MAIL_LANGS, in_array($v['customer_lang'] ?? '', LANGS, true) ? $v['customer_lang'] : 'az') ?>
+          </div>
         </section>
         <section class="card">
           <div class="card-head"><h2><?= e(__('Устройство и ремонт')) ?></h2></div>
@@ -309,6 +393,8 @@ if ($action === 'new' || ($action === 'edit' && $id)) {
             <?= field_text('delivered_at', __('Дата выдачи'), $v['delivered_at'] ?? '', ['type' => 'date']) ?>
           </div>
           <?= field_text('total_cost', __('Общая стоимость, ₼'), $v['total_cost'] ?? '', ['inputmode' => 'decimal', 'placeholder' => '0.00']) ?>
+          <?= field_check('notify', __('Сообщить клиенту по e-mail'), ($v['notify'] ?? '1') === '1',
+              $o ? __('Письмо уйдёт, если статус изменится и у клиента есть e-mail.') : __('Письмо о приёме устройства, если указан e-mail.')) ?>
         </section>
         <div class="form-bar">
           <button class="btn btn-primary" type="submit"><?= icon('check') ?><span><?= e($o ? __('Сохранить') : __('Создать заказ')) ?></span></button>

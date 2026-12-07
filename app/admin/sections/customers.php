@@ -7,7 +7,7 @@ if ($action === 'search') {
     if (mb_strlen($term) < 2) json_out(['items' => []]);
     $digits = preg_replace('/\D+/', '', $term);
     $params = [like($term)];
-    $sql = "SELECT id, name, phone, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = customers.id) AS orders FROM customers WHERE name LIKE ? ESCAPE '!'";
+    $sql = "SELECT id, name, phone, email, lang, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = customers.id) AS orders FROM customers WHERE name LIKE ? ESCAPE '!'";
     if (strlen($digits) >= 3) {
         $sql .= ' OR phone_norm LIKE ?';
         $params[] = '%' . (strlen($digits) >= 9 ? substr(normalize_phone($digits), -9) : $digits) . '%';
@@ -18,14 +18,19 @@ if ($action === 'search') {
 if (is_post() && $action === 'save' && $id) {
     $name = str_cut(post('name'), 190);
     $phone = str_cut(post('phone'), 60);
+    $email = str_cut(post('email'), 190);
+    $lang = in_array(post('lang'), LANGS, true) ? post('lang') : 'az';
     if ($name === '' || normalize_phone($phone) === '') {
         flash('error', __('Укажите имя и телефон.'));
+    } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        flash('error', __('Неверный e-mail клиента.'));
     } else {
         $dup = row('SELECT id, name FROM customers WHERE phone_norm = ? AND id <> ?', [normalize_phone($phone), $id]);
         if ($dup) {
             flash('error', __('Этот номер уже принадлежит клиенту «:n». Объедините карточки.', ['n' => $dup['name']]));
         } else {
-            update('customers', ['name' => $name, 'phone' => $phone, 'phone_norm' => normalize_phone($phone), 'note' => str_cut(post('note'), 5000), 'updated_at' => now()], $id);
+            update('customers', ['name' => $name, 'phone' => $phone, 'phone_norm' => normalize_phone($phone), 'email' => $email, 'lang' => $lang,
+                'note' => str_cut(post('note'), 5000), 'updated_at' => now()], $id);
             flash('success', __('Сохранено.'));
         }
     }
@@ -35,7 +40,12 @@ if (is_post() && $action === 'save' && $id) {
 // merge: move all orders of this customer to another one and delete this card
 if (is_post() && $action === 'merge' && $id) {
     $target = (int) post('target');
-    if ($target && $target !== $id && row('SELECT id FROM customers WHERE id = ?', [$target])) {
+    if ($target && $target !== $id && ($t = row('SELECT * FROM customers WHERE id = ?', [$target]))) {
+        $self = row('SELECT * FROM customers WHERE id = ?', [$id]);
+        // the e-mail moves over when the other card has none
+        if (trim((string) $t['email']) === '' && trim((string) ($self['email'] ?? '')) !== '') {
+            update('customers', ['email' => $self['email'], 'lang' => $self['lang'], 'updated_at' => now()], $target);
+        }
         q('UPDATE orders SET customer_id = ? WHERE customer_id = ?', [$target, $id]);
         delete_row('customers', $id);
         flash('success', __('Карточки объединены.'));
@@ -67,7 +77,7 @@ if ($action === 'view' && $id) {
         btn(aurl('customers'), __('К списку'), 'back')
         . ($wa ? btn($wa, 'WhatsApp', 'wa', 'btn-wa', 'target="_blank" rel="noopener"') : '')
         . btn(aurl('orders', ['action' => 'new', 'customer' => $id]), __('Новый заказ для клиента'), 'plus', 'btn-primary'),
-        e($c['phone']) . ' · ' . e(__('Заказов: :n', ['n' => count($orders)])) . ' · ' . e(__('Сумма: :s', ['s' => money((string) $sum)])));
+        e($c['phone']) . ($c['email'] ? ' · ' . e($c['email']) : '') . ' · ' . e(__('Заказов: :n', ['n' => count($orders)])) . ' · ' . e(__('Сумма: :s', ['s' => money((string) $sum)])));
     ?>
     <div class="grid-main">
       <section class="card">
@@ -99,6 +109,8 @@ if ($action === 'view' && $id) {
             <?= csrf_field() ?>
             <?= field_text('name', __('Имя'), $c['name'], ['required' => true]) ?>
             <?= field_text('phone', __('Телефон'), $c['phone'], ['required' => true, 'type' => 'tel']) ?>
+            <?= field_text('email', 'E-mail', $c['email'] ?? '', ['type' => 'email', 'spellcheck' => 'false'], e(__('Сюда приходят письма о приёме устройства и о каждой смене статуса.'))) ?>
+            <?= field_select('lang', __('Язык писем клиенту'), MAIL_LANGS, in_array($c['lang'] ?? '', LANGS, true) ? $c['lang'] : 'az') ?>
             <?= field_textarea('note', __('Заметка'), $c['note'], ['rows' => 3]) ?>
             <button class="btn btn-primary btn-block" type="submit"><?= icon('check') ?><span><?= e(__('Сохранить')) ?></span></button>
           </form>
@@ -142,7 +154,7 @@ $total = (int) val("SELECT COUNT(*) FROM customers c $where", $params);
 $p = paginate($total, 30);
 $list = rows("SELECT c.*, COUNT(o.id) AS n, MAX(o.received_at) AS last_at, COALESCE(SUM(o.total_cost), 0) AS total
     FROM customers c LEFT JOIN orders o ON o.customer_id = c.id $where
-    GROUP BY c.id, c.name, c.phone, c.phone_norm, c.note, c.created_at, c.updated_at
+    GROUP BY c.id, c.name, c.phone, c.phone_norm, c.note, c.email, c.lang, c.created_at, c.updated_at
     ORDER BY last_at DESC, c.id DESC LIMIT {$p['per']} OFFSET {$p['offset']}", $params);
 
 admin_header(__('Клиенты'), btn(aurl('orders', ['action' => 'new']), __('Новый заказ'), 'plus', 'btn-primary'),

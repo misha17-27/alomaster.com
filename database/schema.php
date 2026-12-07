@@ -35,7 +35,8 @@ function schema(): array
             + $ml('title', 'str') + $ml('intro') + $ml('body')
             + ['sort' => 'int', 'is_active' => 'bool', 'show_home' => 'bool'] + $stamps,
         'partners' => ['id' => 'pk', 'name' => 'str', 'logo' => 'str', 'url' => 'str', 'sort' => 'int', 'is_active' => 'bool'] + $stamps,
-        'customers' => ['id' => 'pk', 'name' => 'str', 'phone' => 'str', 'phone_norm' => 'short', 'note' => 'text'] + $stamps,
+        'customers' => ['id' => 'pk', 'name' => 'str', 'phone' => 'str', 'phone_norm' => 'short', 'note' => 'text',
+            'email' => 'str', 'lang' => 'short'] + $stamps,   // e-mail and the language of the letters about their orders
         'orders' => ['id' => 'pk', 'code' => 'str!', 'customer_id' => 'int', 'device' => 'str', 'received_at' => 'date',
             'problem' => 'text', 'services_done' => 'text', 'parts_replaced' => 'text', 'total_cost' => 'dec',
             'delivered_at' => 'date', 'status' => 'short', 'wait_reason' => 'text', 'admin_note' => 'text'] + $stamps,

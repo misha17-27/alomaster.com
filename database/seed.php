@@ -126,6 +126,20 @@ function seed_texts(): array
         'trk.askText'   => ['İzləmə kodunu göstərərək bizə yazın və ya zəng edin.', 'Message or call us and mention your tracking code.', 'Напишите или позвоните нам, указав код отслеживания.'],
         'trk.waMsg'     => ['Salam! Sifarişimlə bağlı yazıram. İzləmə kodu: {code}', 'Hello! I am writing about my order. Tracking code: {code}', 'Здравствуйте! Пишу по поводу заказа. Код отслеживания: {code}'],
 
+        // letters to the customer about the order (Admin → Orders); below the text the letter lists code, device, status, cost and the tracking link
+        'mail.newSubj'    => ['Cihazınız qəbul edildi — izləmə kodu {code}', 'Your device has been received — tracking code {code}', 'Ваше устройство принято — код отслеживания {code}'],
+        'mail.newText'    => ["Salam, {name}!\n\n{device} cihazınız ALOMaster.com servisinə qəbul edildi. Təmirin gedişatını aşağıdakı izləmə kodu ilə istənilən an onlayn yoxlaya bilərsiniz.",
+                              "Hello, {name}!\n\nYour {device} has been received at the ALOMaster.com service. You can check the repair progress online at any time with the tracking code below.",
+                              "Здравствуйте, {name}!\n\nВаше устройство {device} принято в сервис ALOMaster.com. Ход ремонта можно в любой момент проверить онлайн по коду отслеживания ниже."],
+        'mail.statusSubj' => ['Sifariş {code}: {status}', 'Order {code}: {status}', 'Заказ {code}: {status}'],
+        'mail.statusText' => ["Salam, {name}!\n\n{device} cihazınızın təmir statusu yeniləndi: {status}.",
+                              "Hello, {name}!\n\nThe repair status of your {device} has been updated: {status}.",
+                              "Здравствуйте, {name}!\n\nСтатус ремонта вашего устройства {device} изменился: {status}."],
+        'mail.link'       => ['Təmirin gedişatını onlayn izləyin:', 'Follow your repair online:', 'Следите за ремонтом онлайн:'],
+        'mail.sign'       => ["Sualınız olarsa, bu məktuba cavab yazın və ya bizə zəng edin.\n\nHörmətlə,\nALOMaster.com komandası",
+                              "If you have any questions, reply to this e-mail or give us a call.\n\nBest regards,\nThe ALOMaster.com team",
+                              "Если у вас есть вопросы, ответьте на это письмо или позвоните нам.\n\nС уважением,\nкоманда ALOMaster.com"],
+
         // SEO for the inner pages
         'meta.about'        => ['Haqqımızda — texniki xidmət platforması | ALOMaster.com', 'About us — online tech repair platform | ALOMaster.com', 'О нас — онлайн-платформа ремонта техники | ALOMaster.com'],
         'meta.aboutDesc'    => ['ALOMaster.com rəsmi və peşəkar servis mərkəzlərini birləşdirir: şəffaf qiymət, təmirin onlayn izlənməsi, ünvandan təhvil alma və çatdırılma.', 'ALOMaster.com unites official and professional service centers: transparent prices, online repair tracking, pickup and delivery to your door.', 'ALOMaster.com объединяет официальные и профессиональные сервисные центры: прозрачные цены, онлайн-отслеживание, забор и доставка техники.'],
@@ -195,6 +209,7 @@ function text_groups(): array
         'pg'    => ['Внутренние страницы', 'Daxili səhifələr', 'Inner pages'],
         'ft'    => ['Подвал (footer)', 'Footer', 'Footer'],
         'alt'   => ['Подписи к изображениям (alt)', 'Şəkil alt mətnləri', 'Image captions (alt)'],
+        'mail'  => ['Письма клиенту о заказе', 'Müştəriyə sifariş məktubları', 'Order letters to the customer'],
     ];
 }
 

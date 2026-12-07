@@ -57,7 +57,7 @@ $mode = mail_mode();
 $hasPass = ($s['smtp_pass'] ?? '') !== '';
 [$fromNow] = mail_from();
 
-admin_header(__('Почта (SMTP)'), '', e(__('Через какой почтовый сервер сайт отправляет письма о новых запросах цены.')));
+admin_header(__('Почта (SMTP)'), '', e(__('Через какой почтовый сервер сайт отправляет письма: о новых запросах цены и клиентам об их заказах.')));
 ?>
 <div class="stack card-mid">
   <form method="post" action="<?= e(aurl('mail', ['action' => 'save'])) ?>" class="card form" data-dirty autocomplete="off">
@@ -96,5 +96,11 @@ admin_header(__('Почта (SMTP)'), '', e(__('Через какой почто
       <button class="btn btn-ghost" type="submit"><?= icon('mail') ?><span><?= e(__('Отправить тест')) ?></span></button>
     </div>
   </form>
+
+  <section class="card">
+    <div class="card-head"><h2><?= e(__('Письма клиентам о заказах')) ?></h2></div>
+    <p class="hint"><?= e(__('Если в заказе указан e-mail клиента, он получает письмо при приёме устройства и при каждой смене статуса, на выбранном языке: статус, стоимость и ссылку на отслеживание. Ответ клиента придёт на e-mail из «Настроек».')) ?></p>
+    <p><a class="link" href="<?= e(aurl('pages', ['id' => 'common'])) ?>"><?= e(__('Изменить тексты писем')) ?></a></p>
+  </section>
 </div>
 <?php admin_footer();

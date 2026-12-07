@@ -255,6 +255,9 @@
     const pick = c => {
       $('[name=customer_name]').value = c.name;
       $('[name=customer_phone]').value = c.phone;
+      const em = $('[name=customer_email]'), lg = $('[name=customer_lang]');
+      if (em) em.value = c.email || '';
+      if (lg && c.lang) lg.value = c.lang;
       if (idInput) idInput.value = c.id;
       close();
     };

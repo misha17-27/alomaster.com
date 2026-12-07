@@ -148,7 +148,7 @@ code,.mono{font-family:ui-monospace,"JetBrains Mono",Consolas,monospace;font-siz
 .person-sm .pill{white-space:nowrap;margin-left:4px}
 .person{display:flex;align-items:center;gap:14px}
 .person b{display:block;font-size:16px}
-.person a{color:var(--blue);font-weight:600}
+.person a{display:block;color:var(--blue);font-weight:600;overflow-wrap:anywhere}
 .pager{display:flex;gap:6px;justify-content:center;margin-top:18px;flex-wrap:wrap}
 .pager a,.pager b,.pager span{min-width:36px;height:36px;display:grid;place-items:center;border-radius:9px;border:1px solid var(--line);font-weight:600;padding:0 8px}
 .pager b{background:var(--navy);border-color:var(--navy);color:#fff}

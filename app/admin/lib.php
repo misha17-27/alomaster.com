@@ -1,6 +1,9 @@
 <?php
 /* Admin helpers: layout, icons, form fields, small UI pieces. */
 
+/* Languages a customer can get the order letters in (names as the customer reads them, order of the site switcher). */
+const MAIL_LANGS = ['az' => 'Azərbaycanca', 'ru' => 'Русский', 'en' => 'English'];
+
 function aurl(string $section, array $params = []): string
 {
     return 'index.php?' . http_build_query(['section' => $section] + $params);

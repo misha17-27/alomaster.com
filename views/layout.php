@@ -216,6 +216,7 @@ if (isset($_GET['sorgu']) && empty($GLOBALS['site_inline_form'])) $toast = $_GET
   <div class="container footer-bottom">
     <span><?= e(preg_replace('/©\s*\d{4}/u', '© ' . date('Y'), t('ft.copy'))) ?></span>
     <span><?= e(t('ft.repair')) ?></span>
+    <span class="f-credit">Site by <a href="https://thewebline.com" target="_blank" rel="noopener">thewebline.com</a></span>
   </div>
 </footer>
 

@@ -79,7 +79,8 @@ const ADMIN_PAGES = [
         ['Подвал', ['ft.desc', 'nav.tracking', 'svc.all', 'cta.wa2', 'ft.copy', 'ft.repair']],
         ['Окно «Запрос цены» (кнопка в меню)', ['form.title1', ...PG_FORM, 'form.close']],
         ['Страница «не найдено» (адреса нет на сайте)', ['meta.404', 'pg.404', 'pg.404text', 'pg.toHome', 'cta.services']],
-    ], 'more' => [['texts', 'Все надписи сайта с поиском']]],
+        ['Письма клиенту о заказе (e-mail)', ['mail.newSubj', 'mail.newText', 'mail.statusSubj', 'mail.statusText', 'mail.link', 'mail.sign']],
+    ], 'more' => [['texts', 'Все надписи сайта с поиском'], ['mail', 'Почта (SMTP)']]],
 ];
 
 const PG_LANG_COL = ['az' => 0, 'en' => 1, 'ru' => 2];

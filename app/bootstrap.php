@@ -17,6 +17,8 @@ if (!is_file($cfgFile)) {
 }
 $GLOBALS['CONFIG'] = require $cfgFile;
 
+if (PHP_SAPI !== 'cli') header_remove('X-Powered-By'); // do not tell visitors the PHP version
+
 function config(string $key, $default = null)
 {
     $v = $GLOBALS['CONFIG'];

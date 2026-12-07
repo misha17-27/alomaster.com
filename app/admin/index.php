@@ -45,8 +45,8 @@ if (!current_admin()) {
     redirect('index.php?section=login' . ($next && $section !== 'dashboard' ? '&next=' . rawurlencode($next) : ''));
 }
 
-// texts and settings added by newer code versions appear in the admin without reinstalling
-$seedVer = @filemtime(ROOT . '/database/seed.php') . '-' . @filemtime(ROOT . '/database/seed/texts.json');
+// tables, columns, texts and settings added by newer code versions appear in the admin without reinstalling
+$seedVer = @filemtime(ROOT . '/database/seed.php') . '-' . @filemtime(ROOT . '/database/seed/texts.json') . '-' . @filemtime(ROOT . '/database/schema.php');
 if (($_SESSION['seed_ver'] ?? '') !== $seedVer) {
     require_once ROOT . '/database/seed.php';
     seed_missing_keys();

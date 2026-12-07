@@ -35,6 +35,7 @@ const ICONS = [
     'plus'      => '<path d="M12 5v14M5 12h14"/>',
     'edit'      => '<path d="M12 20h9"/><path d="M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/>',
     'trash'     => '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
+    'restore'   => '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
     'search'    => '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
     'eye'       => '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
     'print'     => '<path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/>',
@@ -60,7 +61,7 @@ function icon(string $name, string $cls = ''): string
 function nav_items(): array
 {
     $newReq = (int) val("SELECT COUNT(*) FROM price_requests WHERE status = 'new'");
-    $active = (int) val("SELECT COUNT(*) FROM orders WHERE status IN ('received','repair','waiting')");
+    $active = (int) val("SELECT COUNT(*) FROM orders WHERE status IN ('received','repair','waiting') AND deleted_at IS NULL");
     return [
         __('Главное') => [
             'dashboard' => [__('Панель'), 0],

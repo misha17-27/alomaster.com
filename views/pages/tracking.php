@@ -1,7 +1,7 @@
 <?php
 /* Order tracking: /izleme?kod=ALM-123456 */
 $lang = current_lang();
-$raw = trim((string) ($_GET['kod'] ?? ''));
+$raw = is_string($_GET['kod'] ?? null) ? trim($_GET['kod']) : '';
 $code = normalize_code($raw);
 $order = null;
 $error = '';

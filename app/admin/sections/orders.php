@@ -76,6 +76,21 @@ function order_wa_text(array $o): string
     ]);
 }
 
+/* Back to the list tab the button was pressed on. */
+function orders_back(): never
+{
+    $tab = post('tab');
+    back_to('orders', $tab === 'trash' || $tab === 'active' || in_array($tab, ORDER_STATUSES, true) ? ['status' => $tab] : []);
+}
+
+/* Deletes an order for good, with its status history. */
+function purge_order(int $id): void
+{
+    q('DELETE FROM order_logs WHERE order_id = ?', [$id]);
+    q('UPDATE price_requests SET order_id = 0 WHERE order_id = ?', [$id]);
+    delete_row('orders', $id);
+}
+
 function status_options(): array
 {
     $o = [];
@@ -87,6 +102,7 @@ function status_options(): array
 
 if (is_post() && $action === 'save') {
     $old = $id ? row('SELECT * FROM orders WHERE id = ?', [$id]) : null;
+    if ($old && $old['deleted_at']) { flash('error', __('Заказ в корзине — сначала восстановите его.')); back_to('orders', ['action' => 'view', 'id' => $id]); }
     $name = str_cut(post('customer_name'), 190);
     $phone = str_cut(post('customer_phone'), 60);
     $email = str_cut(post('customer_email'), 190);
@@ -165,7 +181,7 @@ if (is_post() && $action === 'save') {
 }
 
 if (is_post() && $action === 'status' && $id) {
-    $o = row('SELECT * FROM orders WHERE id = ?', [$id]);
+    $o = row('SELECT * FROM orders WHERE id = ? AND deleted_at IS NULL', [$id]);
     $status = post('status');
     if ($o && in_array($status, ORDER_STATUSES, true)) {
         $reason = $status === 'waiting' ? str_cut(post('wait_reason'), 2000) : '';
@@ -182,12 +198,43 @@ if (is_post() && $action === 'status' && $id) {
     back_to('orders', ['action' => 'view', 'id' => $id]);
 }
 
+/*
+ * Deleting puts an order into the trash: it leaves the lists, the dashboard and the tracking page and can be restored.
+ * Only an administrator deletes for good, so a mistake by a manager can always be undone.
+ */
 if (is_post() && $action === 'delete' && $id) {
-    q('DELETE FROM order_logs WHERE order_id = ?', [$id]);
-    q('UPDATE price_requests SET order_id = 0 WHERE order_id = ?', [$id]);
-    delete_row('orders', $id);
-    flash('success', __('Заказ удалён.'));
-    back_to('orders');
+    if ($o = row('SELECT id, code FROM orders WHERE id = ? AND deleted_at IS NULL', [$id])) {
+        update('orders', ['deleted_at' => now()], $id);
+        flash('success', __('Заказ :c перемещён в корзину. Его можно восстановить на вкладке «Корзина».', ['c' => $o['code']]));
+    }
+    orders_back();
+}
+
+if (is_post() && $action === 'restore' && $id) {
+    if ($o = row('SELECT id, code FROM orders WHERE id = ? AND deleted_at IS NOT NULL', [$id])) {
+        q('UPDATE orders SET deleted_at = NULL WHERE id = ?', [$id]);
+        flash('success', __('Заказ :c восстановлен.', ['c' => $o['code']]));
+    }
+    post('tab') === 'view' ? back_to('orders', ['action' => 'view', 'id' => $id]) : orders_back();
+}
+
+if (is_post() && $action === 'purge' && $id) {
+    if (admin_role() !== 'admin') flash('error', __('Удалить заказ навсегда может только администратор.'));
+    elseif ($o = row('SELECT id, code FROM orders WHERE id = ? AND deleted_at IS NOT NULL', [$id])) {
+        purge_order($id);
+        flash('success', __('Заказ :c удалён навсегда.', ['c' => $o['code']]));
+    }
+    back_to('orders', ['status' => 'trash']);
+}
+
+if (is_post() && $action === 'empty_trash') {
+    if (admin_role() !== 'admin') flash('error', __('Удалить заказ навсегда может только администратор.'));
+    else {
+        $ids = array_column(rows('SELECT id FROM orders WHERE deleted_at IS NOT NULL'), 'id');
+        foreach ($ids as $tid) purge_order((int) $tid);
+        flash('success', __('Корзина очищена, удалено заказов: :n.', ['n' => count($ids)]));
+    }
+    back_to('orders', ['status' => 'trash']);
 }
 
 /* ---------- print receipt ---------- */
@@ -231,17 +278,29 @@ if ($action === 'view' && $id) {
     $o = order_with_customer($id);
     if (!$o) { flash('error', __('Заказ не найден.')); back_to('orders'); }
     $logs = rows('SELECT l.*, a.name AS aname FROM order_logs l LEFT JOIN admins a ON a.id = l.admin_id WHERE l.order_id = ? ORDER BY l.id DESC', [$id]);
-    $other = (int) val('SELECT COUNT(*) FROM orders WHERE customer_id = ? AND id <> ?', [$o['customer_id'], $id]);
+    $trashed = !empty($o['deleted_at']);
+    $other = (int) val('SELECT COUNT(*) FROM orders WHERE customer_id = ? AND id <> ? AND deleted_at IS NULL', [$o['customer_id'], $id]);
     $link = tracking_link($o['code']);
     $wa = wa_link($o['cphone'], order_wa_text($o));
 
     admin_header(__('Заказ') . ' ' . $o['code'],
-        btn(aurl('orders'), __('К списку'), 'back')
+        btn(aurl('orders', $trashed ? ['status' => 'trash'] : []), __('К списку'), 'back')
         . btn(aurl('orders', ['action' => 'print', 'id' => $id]), __('Печать акта'), 'print', 'btn-ghost', 'target="_blank"')
-        . ($wa ? btn($wa, __('Отправить клиенту в WhatsApp'), 'wa', 'btn-wa', 'target="_blank" rel="noopener"') : '')
-        . btn(aurl('orders', ['action' => 'edit', 'id' => $id]), __('Редактировать'), 'edit', 'btn-primary'),
+        . ($wa && !$trashed ? btn($wa, __('Отправить клиенту в WhatsApp'), 'wa', 'btn-wa', 'target="_blank" rel="noopener"') : '')
+        . (!$trashed ? btn(aurl('orders', ['action' => 'edit', 'id' => $id]), __('Редактировать'), 'edit', 'btn-primary') : ''),
         status_badge($o['status']) . ' <span class="muted">' . e(__('Обновлён')) . ' ' . e(fmt_date($o['updated_at'], true)) . '</span>');
     ?>
+    <?php if ($trashed): ?>
+      <div class="alert alert-warn trash-note"><?= icon('trash') ?>
+        <span><?= e(__('Заказ в корзине с :d. Клиент не видит его на сайте, в списках и сводке его нет.', ['d' => fmt_date($o['deleted_at'], true)])) ?></span>
+        <span class="btn-row">
+          <?= post_btn(aurl('orders', ['action' => 'restore', 'id' => $id]), __('Восстановить'), 'restore', 'btn-primary btn-sm', '', ['tab' => 'view']) ?>
+          <?php if (admin_role() === 'admin'): ?>
+            <?= post_btn(aurl('orders', ['action' => 'purge', 'id' => $id]), __('Удалить навсегда'), 'trash', 'btn-ghost btn-danger btn-sm', __('Удалить заказ :c навсегда, вместе с историей? Это нельзя отменить.', ['c' => $o['code']])) ?>
+          <?php endif; ?>
+        </span>
+      </div>
+    <?php endif; ?>
     <div class="grid-main">
       <div class="stack">
         <section class="card">
@@ -263,6 +322,7 @@ if ($action === 'view' && $id) {
           </dl>
         </section>
 
+        <?php if (!$trashed): ?>
         <section class="card">
           <div class="card-head"><h2><?= e(__('Ссылка для клиента')) ?></h2></div>
           <div class="copy-row">
@@ -271,6 +331,7 @@ if ($action === 'view' && $id) {
           </div>
           <p class="hint"><?= e(__('Клиент вводит код :c на сайте и видит статус, работы, детали и стоимость. Внутренняя заметка клиенту не показывается.', ['c' => $o['code']])) ?></p>
         </section>
+        <?php endif; ?>
       </div>
 
       <div class="stack">
@@ -282,11 +343,12 @@ if ($action === 'view' && $id) {
               <?php if ($o['cemail']): ?><a href="mailto:<?= e($o['cemail']) ?>"><?= e($o['cemail']) ?></a><?php endif; ?></div>
           </div>
           <div class="btn-row">
-            <?= btn(aurl('customers', ['action' => 'view', 'id' => $o['customer_id']]), $other ? __('Все заказы клиента (:n)', ['n' => $other + 1]) : __('Карточка клиента'), 'customers', 'btn-ghost btn-sm') ?>
+            <?= btn(aurl('customers', ['action' => 'view', 'id' => $o['customer_id']]), $other ? __('Все заказы клиента (:n)', ['n' => $other + ($trashed ? 0 : 1)]) : __('Карточка клиента'), 'customers', 'btn-ghost btn-sm') ?>
             <?php if ($p = tel_href($o['cphone'])): ?><?= btn($p, __('Позвонить'), 'phone', 'btn-ghost btn-sm') ?><?php endif; ?>
           </div>
         </section>
 
+        <?php if (!$trashed): ?>
         <section class="card">
           <div class="card-head"><h2><?= e(__('Изменить статус')) ?></h2></div>
           <form method="post" action="<?= e(aurl('orders', ['action' => 'status', 'id' => $id])) ?>" class="form">
@@ -304,6 +366,7 @@ if ($action === 'view' && $id) {
             <button class="btn btn-primary btn-block" type="submit"><?= icon('check') ?><span><?= e(__('Обновить статус')) ?></span></button>
           </form>
         </section>
+        <?php endif; ?>
 
         <section class="card">
           <div class="card-head"><h2><?= e(__('История статусов')) ?></h2></div>
@@ -318,7 +381,9 @@ if ($action === 'view' && $id) {
           </ol>
         </section>
 
-        <?= post_btn(aurl('orders', ['action' => 'delete', 'id' => $id]), __('Удалить заказ'), 'trash', 'btn-ghost btn-danger btn-block', __('Удалить заказ :c вместе с историей?', ['c' => $o['code']])) ?>
+        <?php if (!$trashed): ?>
+          <?= post_btn(aurl('orders', ['action' => 'delete', 'id' => $id]), __('Удалить заказ'), 'trash', 'btn-ghost btn-danger btn-block', __('Переместить заказ :c в корзину? Его можно будет восстановить.', ['c' => $o['code']])) ?>
+        <?php endif; ?>
       </div>
     </div>
     <?php
@@ -331,6 +396,7 @@ if ($action === 'view' && $id) {
 if ($action === 'new' || ($action === 'edit' && $id)) {
     $o = $id ? order_with_customer($id) : null;
     if ($action === 'edit' && !$o) { flash('error', __('Заказ не найден.')); back_to('orders'); }
+    if ($o && $o['deleted_at']) { flash('error', __('Заказ в корзине — сначала восстановите его.')); back_to('orders', ['action' => 'view', 'id' => $id]); }
     $v = $o ? $o + ['customer_name' => $o['cname'], 'customer_phone' => $o['cphone'], 'customer_email' => $o['cemail'], 'customer_lang' => $o['clang']] : [
         'code' => generate_order_code(), 'received_at' => date('Y-m-d'), 'status' => 'received',
     ];
@@ -410,7 +476,9 @@ if ($action === 'new' || ($action === 'edit' && $id)) {
 
 $statusF = (string) ($_GET['status'] ?? '');
 $search = trim((string) ($_GET['q'] ?? ''));
-$where = [];
+$trash = $statusF === 'trash';
+$isAdmin = admin_role() === 'admin';
+$where = [$trash ? 'o.deleted_at IS NOT NULL' : 'o.deleted_at IS NULL'];
 $params = [];
 if ($statusF === 'active') {
     $where[] = "o.status IN ('received','repair','waiting')";
@@ -429,20 +497,25 @@ if ($search !== '') {
     }
     $where[] = $w . ')';
 }
-$sqlWhere = $where ? 'WHERE ' . implode(' AND ', $where) : '';
+$sqlWhere = 'WHERE ' . implode(' AND ', $where);
 $total = (int) val("SELECT COUNT(*) FROM orders o LEFT JOIN customers c ON c.id = o.customer_id $sqlWhere", $params);
 $p = paginate($total, 25);
-$list = rows("SELECT o.*, c.name AS cname, c.phone AS cphone FROM orders o LEFT JOIN customers c ON c.id = o.customer_id $sqlWhere ORDER BY o.id DESC LIMIT {$p['per']} OFFSET {$p['offset']}", $params);
+$orderBy = $trash ? 'o.deleted_at DESC, o.id DESC' : 'o.id DESC';
+$list = rows("SELECT o.*, c.name AS cname, c.phone AS cphone FROM orders o LEFT JOIN customers c ON c.id = o.customer_id $sqlWhere ORDER BY $orderBy LIMIT {$p['per']} OFFSET {$p['offset']}", $params);
 
-$counts = ['' => (int) val('SELECT COUNT(*) FROM orders')];
-foreach (rows('SELECT status, COUNT(*) n FROM orders GROUP BY status') as $r) $counts[$r['status']] = (int) $r['n'];
+$counts = ['' => (int) val('SELECT COUNT(*) FROM orders WHERE deleted_at IS NULL')];
+foreach (rows('SELECT status, COUNT(*) n FROM orders WHERE deleted_at IS NULL GROUP BY status') as $r) $counts[$r['status']] = (int) $r['n'];
 $counts['active'] = ($counts['received'] ?? 0) + ($counts['repair'] ?? 0) + ($counts['waiting'] ?? 0);
+$counts['trash'] = (int) val('SELECT COUNT(*) FROM orders WHERE deleted_at IS NOT NULL');
 
 // exact code match -> open the order straight away
 if ($search !== '' && $total === 1 && strcasecmp($list[0]['code'], normalize_code($search)) === 0) back_to('orders', ['action' => 'view', 'id' => $list[0]['id']]);
 
-admin_header(__('Заказы (трекинг)'), btn(aurl('orders', ['action' => 'new']), __('Новый заказ'), 'plus', 'btn-primary'),
-    e(__('Каждый заказ получает код отслеживания, по которому клиент видит статус ремонта на сайте.')));
+admin_header(__('Заказы (трекинг)'),
+    ($trash && $isAdmin && $counts['trash'] ? post_btn(aurl('orders', ['action' => 'empty_trash']), __('Очистить корзину'), 'trash', 'btn-ghost btn-danger', __('Удалить навсегда все заказы из корзины (:n)? Это нельзя отменить.', ['n' => $counts['trash']])) : '')
+    . btn(aurl('orders', ['action' => 'new']), __('Новый заказ'), 'plus', 'btn-primary'),
+    e($trash ? ($isAdmin ? __('Удалённые заказы. Их можно восстановить или удалить навсегда.') : __('Удалённые заказы. Их можно восстановить; навсегда удаляет только администратор.'))
+        : __('Каждый заказ получает код отслеживания, по которому клиент видит статус ремонта на сайте.')));
 ?>
 <div class="tabs">
   <?php
@@ -450,6 +523,7 @@ admin_header(__('Заказы (трекинг)'), btn(aurl('orders', ['action' =
   foreach ($tabs as $k => $label): ?>
     <a href="<?= e(qs(['status' => $k ?: null, 'page' => null])) ?>" class="<?= $statusF === (string) $k ? 'on' : '' ?>"><?= e($label) ?> <b><?= $counts[$k] ?? 0 ?></b></a>
   <?php endforeach; ?>
+  <a href="<?= e(qs(['status' => 'trash', 'page' => null])) ?>" class="tab-trash<?= $trash ? ' on' : '' ?>"><?= icon('trash') ?><?= e(__('Корзина')) ?> <b><?= $counts['trash'] ?></b></a>
 </div>
 <section class="card">
   <form class="filter-bar" method="get">
@@ -460,7 +534,8 @@ admin_header(__('Заказы (трекинг)'), btn(aurl('orders', ['action' =
     <?php if ($search !== ''): ?><a class="link" href="<?= e(qs(['q' => null, 'page' => null])) ?>"><?= e(__('Сбросить')) ?></a><?php endif; ?>
   </form>
   <?php if (!$list): ?>
-    <?= empty_state($search !== '' || $statusF ? __('Ничего не найдено.') : __('Заказов пока нет.'), btn(aurl('orders', ['action' => 'new']), __('Новый заказ'), 'plus', 'btn-primary btn-sm')) ?>
+    <?= $trash && $search === '' ? empty_state(__('Корзина пуста.'))
+        : empty_state($search !== '' || $statusF ? __('Ничего не найдено.') : __('Заказов пока нет.'), btn(aurl('orders', ['action' => 'new']), __('Новый заказ'), 'plus', 'btn-primary btn-sm')) ?>
   <?php else: ?>
   <div class="table-wrap"><table class="table">
     <thead><tr>
@@ -470,13 +545,21 @@ admin_header(__('Заказы (трекинг)'), btn(aurl('orders', ['action' =
     <tbody>
     <?php foreach ($list as $o): $view = aurl('orders', ['action' => 'view', 'id' => $o['id']]); ?>
       <tr data-href="<?= e($view) ?>">
-        <td><a class="code" href="<?= e($view) ?>"><?= e($o['code']) ?></a><small><?= e(fmt_date($o['received_at'])) ?></small></td>
+        <td><a class="code" href="<?= e($view) ?>"><?= e($o['code']) ?></a><small><?= $trash ? e(__('удалён :d', ['d' => fmt_date($o['deleted_at'])])) : e(fmt_date($o['received_at'])) ?></small></td>
         <td><a href="<?= e(aurl('customers', ['action' => 'view', 'id' => $o['customer_id']])) ?>"><?= e($o['cname'] ?: '—') ?></a><small><?= e($o['cphone']) ?></small></td>
         <td><?= e(excerpt($o['device'], 40)) ?></td>
         <td class="hide-md muted"><?= e(excerpt($o['problem'], 60)) ?></td>
         <td class="num"><?= e(money($o['total_cost'])) ?></td>
         <td><?= status_badge($o['status']) ?></td>
-        <td class="row-actions"><?= btn(aurl('orders', ['action' => 'edit', 'id' => $o['id']]), __('Изменить'), 'edit', 'btn-ghost btn-sm btn-icon') ?></td>
+        <td class="row-actions">
+          <?php if ($trash): ?>
+            <?= post_btn(aurl('orders', ['action' => 'restore', 'id' => $o['id']]), __('Восстановить'), 'restore', 'btn-ghost btn-sm btn-icon', '', ['tab' => 'trash']) ?>
+            <?php if ($isAdmin): ?><?= post_btn(aurl('orders', ['action' => 'purge', 'id' => $o['id']]), __('Удалить навсегда'), 'trash', 'btn-ghost btn-sm btn-icon btn-danger', __('Удалить заказ :c навсегда, вместе с историей? Это нельзя отменить.', ['c' => $o['code']])) ?><?php endif; ?>
+          <?php else: ?>
+            <?= btn(aurl('orders', ['action' => 'edit', 'id' => $o['id']]), __('Изменить'), 'edit', 'btn-ghost btn-sm btn-icon') ?>
+            <?= post_btn(aurl('orders', ['action' => 'delete', 'id' => $o['id']]), __('Удалить'), 'trash', 'btn-ghost btn-sm btn-icon btn-danger', __('Переместить заказ :c в корзину? Его можно будет восстановить.', ['c' => $o['code']]), ['tab' => $statusF]) ?>
+          <?php endif; ?>
+        </td>
       </tr>
     <?php endforeach; ?>
     </tbody>

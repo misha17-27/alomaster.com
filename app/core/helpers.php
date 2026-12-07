@@ -423,7 +423,7 @@ function find_or_create_customer(string $name, string $phone): int
 function public_order(string $code, string $lang = 'az'): ?array
 {
     $o = row('SELECT o.*, c.name AS cname, c.phone AS cphone FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.code = ?', [normalize_code($code)]);
-    if (!$o) return null;
+    if (!$o || !empty($o['deleted_at'])) return null; // an order in the trash is not shown to anyone
     $history = [];
     foreach (rows('SELECT status, created_at FROM order_logs WHERE order_id = ? ORDER BY id', [$o['id']]) as $l) {
         $history[] = ['status' => $l['status'], 'label' => status_label($l['status'], $lang), 'date' => fmt_date($l['created_at'], true)];
@@ -471,9 +471,12 @@ function like(string $s): string
 /* Keeps only http(s), mailto, tel, relative links and anchors (no javascript: etc.). */
 function safe_link(?string $u): string
 {
-    $u = trim((string) $u);
+    // browsers ignore tabs, newlines and other control characters inside a scheme ("java\tscript:"),
+    // so they are removed before the check, not only at the ends
+    $u = trim(preg_replace('~[\x00-\x1F\x7F]+~', '', (string) $u));
     if ($u === '') return '';
-    if (preg_match('~^[a-z][a-z0-9+.-]*:~i', $u) && !preg_match('~^(https?|mailto|tel):~i', $u)) return '';
+    // a colon before the first / ? # makes it a scheme, however it is spelled: only these are let through
+    if (preg_match('~^[^/?#]*:~', $u) && !preg_match('~^(https?|mailto|tel):~i', $u)) return '';
     return $u;
 }
 

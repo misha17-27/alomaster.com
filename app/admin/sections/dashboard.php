@@ -1,15 +1,15 @@
 <?php
 /* Dashboard: key numbers, latest orders and price requests. */
 $counts = [];
-foreach (rows('SELECT status, COUNT(*) n FROM orders GROUP BY status') as $r) $counts[$r['status']] = (int) $r['n'];
+foreach (rows('SELECT status, COUNT(*) n FROM orders WHERE deleted_at IS NULL GROUP BY status') as $r) $counts[$r['status']] = (int) $r['n'];
 $inWork = ($counts['received'] ?? 0) + ($counts['repair'] ?? 0) + ($counts['waiting'] ?? 0);
 $monthStart = date('Y-m-01');
-$deliveredMonth = (int) val("SELECT COUNT(*) FROM orders WHERE status = 'delivered' AND delivered_at >= ?", [$monthStart]);
-$revenueMonth = (float) val("SELECT COALESCE(SUM(total_cost), 0) FROM orders WHERE status = 'delivered' AND delivered_at >= ?", [$monthStart]);
+$deliveredMonth = (int) val("SELECT COUNT(*) FROM orders WHERE status = 'delivered' AND delivered_at >= ? AND deleted_at IS NULL", [$monthStart]);
+$revenueMonth = (float) val("SELECT COALESCE(SUM(total_cost), 0) FROM orders WHERE status = 'delivered' AND delivered_at >= ? AND deleted_at IS NULL", [$monthStart]);
 $newReq = (int) val("SELECT COUNT(*) FROM price_requests WHERE status = 'new'");
 $customers = (int) val('SELECT COUNT(*) FROM customers');
 
-$latest = rows('SELECT o.*, c.name AS cname, c.phone AS cphone FROM orders o LEFT JOIN customers c ON c.id = o.customer_id ORDER BY o.id DESC LIMIT 8');
+$latest = rows('SELECT o.*, c.name AS cname, c.phone AS cphone FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE o.deleted_at IS NULL ORDER BY o.id DESC LIMIT 8');
 $requests = rows('SELECT * FROM price_requests ORDER BY id DESC LIMIT 6');
 
 admin_header(__('Панель'), btn(aurl('orders', ['action' => 'new']), __('Новый заказ'), 'plus', 'btn-primary'),

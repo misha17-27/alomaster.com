@@ -8,7 +8,8 @@ require_once dirname(__DIR__) . '/bootstrap.php';
 
 header('X-Content-Type-Options: nosniff');
 $lang = current_lang();
-$code = normalize_code($_GET['kod'] ?? $_GET['code'] ?? '');
+$code = $_GET['kod'] ?? $_GET['code'] ?? '';
+$code = normalize_code(is_string($code) ? $code : ''); // ?kod[]= is not a code
 
 if ($code === '' || strlen($code) > 40) json_out(['ok' => false, 'error' => t('trk.notfound', $lang)], 400);
 if (rate_limited('track', 30, 10)) json_out(['ok' => false, 'error' => t('trk.limit', $lang)], 429);

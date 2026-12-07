@@ -7,7 +7,7 @@ if ($action === 'search') {
     if (mb_strlen($term) < 2) json_out(['items' => []]);
     $digits = preg_replace('/\D+/', '', $term);
     $params = [like($term)];
-    $sql = "SELECT id, name, phone, email, lang, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = customers.id) AS orders FROM customers WHERE name LIKE ? ESCAPE '!'";
+    $sql = "SELECT id, name, phone, email, lang, (SELECT COUNT(*) FROM orders o WHERE o.customer_id = customers.id AND o.deleted_at IS NULL) AS orders FROM customers WHERE name LIKE ? ESCAPE '!'";
     if (strlen($digits) >= 3) {
         $sql .= ' OR phone_norm LIKE ?';
         $params[] = '%' . (strlen($digits) >= 9 ? substr(normalize_phone($digits), -9) : $digits) . '%';
@@ -56,8 +56,12 @@ if (is_post() && $action === 'merge' && $id) {
 }
 
 if (is_post() && $action === 'delete' && $id) {
-    if ((int) val('SELECT COUNT(*) FROM orders WHERE customer_id = ?', [$id])) {
+    if ((int) val('SELECT COUNT(*) FROM orders WHERE customer_id = ? AND deleted_at IS NULL', [$id])) {
         flash('error', __('У клиента есть заказы — сначала удалите их или объедините карточки.'));
+        back_to('customers', ['action' => 'view', 'id' => $id]);
+    }
+    if ((int) val('SELECT COUNT(*) FROM orders WHERE customer_id = ?', [$id])) {
+        flash('error', __('Заказы клиента лежат в корзине — удалите их оттуда навсегда или восстановите.'));
         back_to('customers', ['action' => 'view', 'id' => $id]);
     }
     delete_row('customers', $id);
@@ -68,7 +72,7 @@ if (is_post() && $action === 'delete' && $id) {
 if ($action === 'view' && $id) {
     $c = row('SELECT * FROM customers WHERE id = ?', [$id]);
     if (!$c) { flash('error', __('Клиент не найден.')); back_to('customers'); }
-    $orders = rows('SELECT * FROM orders WHERE customer_id = ? ORDER BY id DESC', [$id]);
+    $orders = rows('SELECT * FROM orders WHERE customer_id = ? AND deleted_at IS NULL ORDER BY id DESC', [$id]);
     $sum = array_sum(array_map(fn($o) => (float) $o['total_cost'], $orders));
     $others = rows('SELECT id, name, phone FROM customers WHERE id <> ? ORDER BY name LIMIT 500', [$id]);
     $wa = wa_link($c['phone'], 'Salam, ' . $c['name'] . '!');
@@ -153,7 +157,7 @@ if ($search !== '') {
 $total = (int) val("SELECT COUNT(*) FROM customers c $where", $params);
 $p = paginate($total, 30);
 $list = rows("SELECT c.*, COUNT(o.id) AS n, MAX(o.received_at) AS last_at, COALESCE(SUM(o.total_cost), 0) AS total
-    FROM customers c LEFT JOIN orders o ON o.customer_id = c.id $where
+    FROM customers c LEFT JOIN orders o ON o.customer_id = c.id AND o.deleted_at IS NULL $where
     GROUP BY c.id, c.name, c.phone, c.phone_norm, c.note, c.email, c.lang, c.created_at, c.updated_at
     ORDER BY last_at DESC, c.id DESC LIMIT {$p['per']} OFFSET {$p['offset']}", $params);
 

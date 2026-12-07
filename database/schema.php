@@ -39,7 +39,8 @@ function schema(): array
             'email' => 'str', 'lang' => 'short'] + $stamps,   // e-mail and the language of the letters about their orders
         'orders' => ['id' => 'pk', 'code' => 'str!', 'customer_id' => 'int', 'device' => 'str', 'received_at' => 'date',
             'problem' => 'text', 'services_done' => 'text', 'parts_replaced' => 'text', 'total_cost' => 'dec',
-            'delivered_at' => 'date', 'status' => 'short', 'wait_reason' => 'text', 'admin_note' => 'text'] + $stamps,
+            'delivered_at' => 'date', 'status' => 'short', 'wait_reason' => 'text', 'admin_note' => 'text'] + $stamps
+            + ['deleted_at' => 'dt'],   // set = the order is in the trash (Admin -> Orders -> Trash)
         'order_logs' => ['id' => 'pk', 'order_id' => 'int', 'status' => 'short', 'note' => 'text', 'admin_id' => 'int', 'created_at' => 'dt'],
         'price_requests' => ['id' => 'pk', 'device' => 'str', 'problem' => 'text', 'name' => 'str', 'phone' => 'str', 'message' => 'text',
             'lang' => 'short', 'status' => 'short', 'admin_note' => 'text', 'ip' => 'short', 'order_id' => 'int', 'created_at' => 'dt'],
@@ -47,7 +48,7 @@ function schema(): array
 }
 
 const SCHEMA_INDEXES = [
-    ['customers', 'phone_norm'], ['orders', 'customer_id'], ['orders', 'status'], ['order_logs', 'order_id'],
+    ['customers', 'phone_norm'], ['orders', 'customer_id'], ['orders', 'status'], ['orders', 'deleted_at'], ['order_logs', 'order_id'],
     ['price_requests', 'status'], ['login_attempts', 'ip'], ['hits', 'ip'],
 ];
 
@@ -75,6 +76,7 @@ function update_schema(): void
             db()->exec("ALTER TABLE $table ADD COLUMN $col {$types[$type]}");
         }
     }
+    create_indexes(); // indexes on the columns just added
     // accounts made before roles existed keep full access
     q("UPDATE admins SET role = 'admin' WHERE role IS NULL OR role = ''");
 }
@@ -96,11 +98,17 @@ function create_schema(): void
             . ($mysql ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci' : '');
         db()->exec($sql);
     }
+    create_indexes();
+}
+
+function create_indexes(): void
+{
+    $mysql = db_driver() === 'mysql';
     foreach (SCHEMA_INDEXES as [$table, $col]) {
         try {
             db()->exec($mysql ? "CREATE INDEX idx_{$table}_{$col} ON $table ($col)" : "CREATE INDEX IF NOT EXISTS idx_{$table}_{$col} ON $table ($col)");
         } catch (PDOException $e) {
-            // index already exists
+            // index already exists (or its column is added only afterwards by update_schema)
         }
     }
 }

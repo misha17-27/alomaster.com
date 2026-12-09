@@ -555,4 +555,5 @@ return [
     'Удалённые заказы. Их можно восстановить или удалить навсегда.' => 'Silinmiş sifarişlər. Onları bərpa etmək və ya həmişəlik silmək olar.',
     'Удалённые заказы. Их можно восстановить; навсегда удаляет только администратор.' => 'Silinmiş sifarişlər. Onları bərpa etmək olar; həmişəlik yalnız administrator silir.',
     'удалён :d' => 'silinib :d',
+    'Подпись в подвале: текст и адрес ссылки (часть в <1>…</1> становится ссылкой)' => 'Aşağı hissədəki imza: mətn və linkin ünvanı (<1>…</1> içindəki hissə linkə çevrilir)',
 ];

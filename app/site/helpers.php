@@ -148,6 +148,24 @@ function site_img(string $key): string
     return media_url(setting($key, SITE_DEFAULT_IMG[$key] ?? ''));
 }
 
+/*
+ * Footer credit "Site by <1>Webline</1>" (Admin -> Pages -> Common texts): the part in <1>…</1> links to ft.creditUrl,
+ * the whole text does when there is no such part. Without an address it is plain text; an empty text hides it.
+ */
+function site_credit(): string
+{
+    $text = trim(t('ft.credit'));
+    if ($text === '') return '';
+    $url = safe_link(t('ft.creditUrl')); // checked first: a refused scheme gives no link at all
+    if ($url !== '' && !preg_match('~^(https?:|mailto:|tel:|/|#|\?)~i', $url)) $url = 'https://' . $url; // "thewebline.com"
+    if ($url === '') return rich($text, 'f-hl');
+    $a = '<a href="' . e($url) . '" target="_blank" rel="noopener">';
+    $html = e($text);
+    $marked = '~&lt;(\d)&gt;(.*?)&lt;/\1&gt;~s';
+    if (!preg_match($marked, $html)) return $a . $html . '</a>';
+    return preg_replace_callback($marked, fn($m) => $a . $m[2] . '</a>', $html, 1);
+}
+
 function site_socials(): array
 {
     $out = [];

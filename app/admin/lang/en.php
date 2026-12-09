@@ -553,4 +553,5 @@ return [
     'Удалённые заказы. Их можно восстановить или удалить навсегда.' => 'Deleted orders. You can restore them or delete them for good.',
     'Удалённые заказы. Их можно восстановить; навсегда удаляет только администратор.' => 'Deleted orders. You can restore them; only an administrator deletes them for good.',
     'удалён :d' => 'deleted :d',
+    'Подпись в подвале: текст и адрес ссылки (часть в <1>…</1> становится ссылкой)' => 'Footer credit: the text and the link address (the part in <1>…</1> becomes the link)',
 ];

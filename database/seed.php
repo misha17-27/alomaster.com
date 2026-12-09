@@ -140,6 +140,10 @@ function seed_texts(): array
                               "If you have any questions, reply to this e-mail or give us a call.\n\nBest regards,\nThe ALOMaster.com team",
                               "Если у вас есть вопросы, ответьте на это письмо или позвоните нам.\n\nС уважением,\nкоманда ALOMaster.com"],
 
+        // footer credit (site_credit()): the part in <1>…</1> is the link; EN and RU are empty, so they show the AZ text
+        'ft.credit'    => ['Site by <1>Webline</1>', '', ''],
+        'ft.creditUrl' => ['https://thewebline.com', '', ''],
+
         // SEO for the inner pages
         'meta.about'        => ['Haqqımızda — texniki xidmət platforması | ALOMaster.com', 'About us — online tech repair platform | ALOMaster.com', 'О нас — онлайн-платформа ремонта техники | ALOMaster.com'],
         'meta.aboutDesc'    => ['ALOMaster.com rəsmi və peşəkar servis mərkəzlərini birləşdirir: şəffaf qiymət, təmirin onlayn izlənməsi, ünvandan təhvil alma və çatdırılma.', 'ALOMaster.com unites official and professional service centers: transparent prices, online repair tracking, pickup and delivery to your door.', 'ALOMaster.com объединяет официальные и профессиональные сервисные центры: прозрачные цены, онлайн-отслеживание, забор и доставка техники.'],

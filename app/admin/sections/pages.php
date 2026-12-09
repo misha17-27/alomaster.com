@@ -77,6 +77,7 @@ const ADMIN_PAGES = [
         ['Верхняя полоса', ['top.hours', 'top.track']],
         ['Меню', ['nav.home', 'nav.about', 'nav.services', 'nav.tracking2', 'nav.partners', 'nav.contact', 'nav.menu', 'nav.lang', 'cta.price', 'cta.call']],
         ['Подвал', ['ft.desc', 'nav.tracking', 'svc.all', 'cta.wa2', 'ft.copy', 'ft.repair']],
+        ['Подпись в подвале: текст и адрес ссылки (часть в <1>…</1> становится ссылкой)', ['ft.credit', 'ft.creditUrl']],
         ['Окно «Запрос цены» (кнопка в меню)', ['form.title1', ...PG_FORM, 'form.close']],
         ['Страница «не найдено» (адреса нет на сайте)', ['meta.404', 'pg.404', 'pg.404text', 'pg.toHome', 'cta.services']],
         ['Письма клиенту о заказе (e-mail)', ['mail.newSubj', 'mail.newText', 'mail.statusSubj', 'mail.statusText', 'mail.link', 'mail.sign']],

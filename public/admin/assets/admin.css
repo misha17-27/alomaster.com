@@ -215,6 +215,11 @@ code,.mono{font-family:ui-monospace,"JetBrains Mono",Consolas,monospace;font-siz
 .lang-tabs button{border:0;background:none;padding:5px 12px;border-radius:7px;font-weight:700;font-size:12.5px;color:var(--muted);cursor:pointer;display:flex;align-items:center;gap:6px}
 .lang-tabs button.on{background:#fff;color:var(--text);box-shadow:var(--sh)}
 .lang-tabs button.empty::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--amber)}
+.field-ml-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.field-ml-head>span{font-size:13px;font-weight:600;color:#344054}
+.field-ml .lang-tabs button{padding:4px 10px}
+.wait-langs p{margin:0}.wait-langs p+p{margin-top:6px}
+.lang-mark{display:inline-block;font-size:10.5px;font-weight:700;letter-spacing:.04em;padding:1px 6px;border-radius:5px;background:rgba(76,47,184,.12);margin-right:7px;vertical-align:1px}
 .flag{width:16px;height:11px;border-radius:2px;display:inline-block;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
 .flag-az{background:linear-gradient(#00B5E2 33.3%,#EF3340 33.3% 66.6%,#509E2F 66.6%)}
 .flag-en{background:#012169;background-image:linear-gradient(90deg,transparent 42%,#fff 42% 58%,transparent 58%),linear-gradient(transparent 38%,#fff 38% 62%,transparent 62%),linear-gradient(90deg,transparent 46%,#C8102E 46% 54%,transparent 54%),linear-gradient(transparent 43%,#C8102E 43% 57%,transparent 57%)}

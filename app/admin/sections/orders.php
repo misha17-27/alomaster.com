@@ -42,7 +42,7 @@ function order_mail(int $id, bool $isNew): ?array
     ]));
 
     $facts = [t('trk.code', $lang) . ': ' . $o['code'], t('trk.device', $lang) . ': ' . trim((string) $o['device']), t('trk.status', $lang) . ': ' . $status];
-    if ($o['status'] === 'waiting' && trim((string) $o['wait_reason']) !== '') $facts[] = t('trk.reason', $lang) . ': ' . trim((string) $o['wait_reason']);
+    if ($o['status'] === 'waiting' && ($reason = wait_reason_in($o, $lang)) !== '') $facts[] = t('trk.reason', $lang) . ': ' . $reason;
     if ($o['total_cost'] !== null && $o['total_cost'] !== '' && (float) $o['total_cost'] > 0) $facts[] = t('trk.cost', $lang) . ': ' . money($o['total_cost']);
     $contacts = implode(' · ', array_filter([trim(setting('phone')), trim(setting('email'))]));
 
@@ -74,6 +74,28 @@ function order_wa_text(array $o): string
         '{status}' => status_label($o['status'], 'az'), '{link}' => tracking_link((string) $o['code']),
         '{cost}' => $o['total_cost'] !== null && $o['total_cost'] !== '' ? money($o['total_cost']) : '',
     ]);
+}
+
+/* Posted waiting reason as order columns (AZ goes to wait_reason); none unless the status is "waiting". */
+function posted_wait_reasons(string $status): array
+{
+    $waiting = $status === 'waiting';
+    $get = fn(string $l) => $waiting ? str_cut(post('wait_reason_' . $l, $l === 'az' ? post('wait_reason') : ''), 2000) : '';
+    return ['wait_reason' => $get('az'), 'wait_reason_ru' => $get('ru'), 'wait_reason_en' => $get('en')];
+}
+
+/* Waiting reason in three languages with AZ / RU / EN tabs: the customer reads it in the language of the site or of the letters. */
+function wait_reason_fields(array $o): string
+{
+    $r = wait_reasons($o);
+    $label = __('Причина ожидания (видна клиенту)');
+    $out = '<div class="field field-ml"><div class="field-ml-head"><span>' . e($label) . '</span>' . lang_tabs() . '</div>';
+    foreach (LANGS as $i => $l) {
+        $ph = $l === 'az' ? __('Например: ожидаем поставку детали') : __('Пусто — клиент увидит текст на AZ');
+        $out .= '<div class="ml-pane" data-lang="' . $l . '"' . ($i ? ' hidden' : '') . '><textarea name="wait_reason_' . $l . '" rows="2" lang="' . $l . '"'
+            . ' aria-label="' . e($label . ' · ' . strtoupper($l)) . '" placeholder="' . e($ph) . '">' . e($r[$l]) . '</textarea></div>';
+    }
+    return $out . '<small>' . e(__('Клиент видит причину на языке сайта и писем. Если перевода нет, показывается текст на AZ.')) . '</small></div>';
 }
 
 /* Back to the list tab the button was pressed on. */
@@ -153,10 +175,9 @@ if (is_post() && $action === 'save') {
         'total_cost' => $cost === '' ? null : number_format((float) $cost, 2, '.', ''),
         'delivered_at' => post('delivered_at') ?: ($status === 'delivered' ? date('Y-m-d') : null),
         'status' => $status,
-        'wait_reason' => $status === 'waiting' ? str_cut(post('wait_reason'), 2000) : '',
         'admin_note' => str_cut(post('admin_note'), 5000),
         'updated_at' => now(),
-    ];
+    ] + posted_wait_reasons($status);
     // the customer gets a letter about a new order and about every status change (when the box is ticked and there is an e-mail)
     $notify = post('notify') === '1';
     $sent = null;
@@ -164,14 +185,14 @@ if (is_post() && $action === 'save') {
         update('orders', $data, $id);
         if ($old['status'] !== $status) {
             $sent = $notify ? order_mail($id, false) : null;
-            log_status($id, $status, log_note($data['wait_reason'], $sent));
+            log_status($id, $status, log_note(wait_reason_in($data, 'az'), $sent));
         }
         flash('success', __('Заказ :c сохранён.', ['c' => $code]));
     } else {
         $data['created_at'] = now();
         $id = insert('orders', $data);
         $sent = $notify ? order_mail($id, true) : null;
-        log_status($id, $status, log_note($data['wait_reason'], $sent));
+        log_status($id, $status, log_note(wait_reason_in($data, 'az'), $sent));
         $reqId = (int) post('from_request');
         if ($reqId) q("UPDATE price_requests SET order_id = ?, status = 'done' WHERE id = ?", [$id, $reqId]);
         flash('success', __('Заказ создан. Код отслеживания: :c', ['c' => $code]));
@@ -184,12 +205,16 @@ if (is_post() && $action === 'status' && $id) {
     $o = row('SELECT * FROM orders WHERE id = ? AND deleted_at IS NULL', [$id]);
     $status = post('status');
     if ($o && in_array($status, ORDER_STATUSES, true)) {
-        $reason = $status === 'waiting' ? str_cut(post('wait_reason'), 2000) : '';
-        $upd = ['status' => $status, 'wait_reason' => $reason, 'updated_at' => now()];
+        $reasons = posted_wait_reasons($status);
+        $reason = wait_reason_in($reasons, 'az'); // for the history: the AZ text, or the one that was written
+        $upd = ['status' => $status, 'updated_at' => now()] + $reasons;
         if ($status === 'delivered' && !$o['delivered_at']) $upd['delivered_at'] = date('Y-m-d');
         update('orders', $upd, $id);
         // a letter only when the customer has something new to read: another status or a new reason for the hold
-        $changed = $o['status'] !== $status || ($status === 'waiting' && $reason !== trim((string) $o['wait_reason']));
+        // in the language of their letters (adding a translation for another language sends nothing)
+        $clang = (string) val('SELECT lang FROM customers WHERE id = ?', [$o['customer_id']]);
+        $clang = in_array($clang, LANGS, true) ? $clang : 'az';
+        $changed = $o['status'] !== $status || ($status === 'waiting' && wait_reason_in($reasons, $clang) !== wait_reason_in($o, $clang));
         $sent = $changed && post('notify') === '1' ? order_mail($id, false) : null;
         log_status($id, $status, log_note(trim($reason . (post('note') !== '' ? ($reason ? ' — ' : '') . str_cut(post('note'), 1000) : '')), $sent));
         flash('success', __('Статус обновлён.'));
@@ -313,8 +338,10 @@ if ($action === 'view' && $id) {
             <div class="full"><dt><?= e(__('Проблема')) ?></dt><dd><?= nl2br(e($o['problem'] ?: '—')) ?></dd></div>
             <div class="full"><dt><?= e(__('Выполненные работы')) ?></dt><dd><?= nl2br(e($o['services_done'] ?: '—')) ?></dd></div>
             <div class="full"><dt><?= e(__('Заменённые детали')) ?></dt><dd><?= nl2br(e($o['parts_replaced'] ?: '—')) ?></dd></div>
-            <?php if ($o['status'] === 'waiting' && $o['wait_reason']): ?>
-              <div class="full"><dt><?= e(__('Причина ожидания')) ?></dt><dd class="callout callout-violet"><?= nl2br(e($o['wait_reason'])) ?></dd></div>
+            <?php $wr = array_filter(wait_reasons($o), 'strlen'); if ($o['status'] === 'waiting' && $wr): ?>
+              <div class="full"><dt><?= e(__('Причина ожидания')) ?></dt><dd class="callout callout-violet wait-langs">
+                <?php foreach ($wr as $l => $txt): ?><p><?php if (count($wr) > 1 || $l !== 'az'): ?><b class="lang-mark"><?= strtoupper($l) ?></b><?php endif; ?><?= nl2br(e($txt)) ?></p><?php endforeach; ?>
+              </dd></div>
             <?php endif; ?>
             <?php if ($o['admin_note']): ?>
               <div class="full"><dt><?= e(__('Внутренняя заметка')) ?></dt><dd class="callout"><?= nl2br(e($o['admin_note'])) ?></dd></div>
@@ -355,7 +382,7 @@ if ($action === 'view' && $id) {
             <?= csrf_field() ?>
             <?= field_select('status', __('Новый статус'), status_options(), $o['status'], ['data-status-select' => true]) ?>
             <div data-wait-box <?= $o['status'] === 'waiting' ? '' : 'hidden' ?>>
-              <?= field_textarea('wait_reason', __('Причина ожидания (видна клиенту)'), $o['wait_reason'], ['rows' => 2, 'placeholder' => __('Например: ожидаем поставку детали')]) ?>
+              <?= wait_reason_fields($o) ?>
             </div>
             <?= field_text('note', __('Комментарий в историю (необязательно)'), '') ?>
             <?php if ($o['cemail']): ?>
@@ -452,7 +479,7 @@ if ($action === 'new' || ($action === 'edit' && $id)) {
           <?= field_text('code', __('Код отслеживания'), $v['code'] ?? '', ['class' => 'mono'], e(__('Создаётся автоматически, можно изменить.'))) ?>
           <?= field_select('status', __('Статус'), status_options(), $v['status'] ?? 'received', ['data-status-select' => true]) ?>
           <div data-wait-box <?= ($v['status'] ?? '') === 'waiting' ? '' : 'hidden' ?>>
-            <?= field_textarea('wait_reason', __('Причина ожидания (видна клиенту)'), $v['wait_reason'] ?? '', ['rows' => 2]) ?>
+            <?= wait_reason_fields($v) ?>
           </div>
           <div class="cols-2">
             <?= field_text('received_at', __('Дата приёма'), $v['received_at'] ?? '', ['type' => 'date']) ?>

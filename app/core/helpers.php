@@ -419,6 +419,25 @@ function find_or_create_customer(string $name, string $phone): int
     return insert('customers', ['name' => $name, 'phone' => $phone, 'phone_norm' => $norm, 'note' => '', 'created_at' => now(), 'updated_at' => now()]);
 }
 
+/* Waiting reason of an order in each site language: wait_reason holds AZ, wait_reason_en / wait_reason_ru the others. */
+function wait_reasons(array $o): array
+{
+    return [
+        'az' => trim((string) ($o['wait_reason'] ?? '')),
+        'ru' => trim((string) ($o['wait_reason_ru'] ?? '')),
+        'en' => trim((string) ($o['wait_reason_en'] ?? '')),
+    ];
+}
+
+/* The reason in one language; an empty translation falls back to AZ, then to whichever language has it. */
+function wait_reason_in(array $o, string $lang): string
+{
+    $r = wait_reasons($o);
+    if (($r[$lang] ?? '') !== '') return $r[$lang];
+    if ($r['az'] !== '') return $r['az'];
+    return (string) (array_values(array_filter($r, 'strlen'))[0] ?? '');
+}
+
 /* Order as shown to the customer on the tracking page (masked contacts, no internal notes). */
 function public_order(string $code, string $lang = 'az'): ?array
 {
@@ -439,7 +458,7 @@ function public_order(string $code, string $lang = 'az'): ?array
         'delivered_at' => $o['delivered_at'] ? fmt_date($o['delivered_at']) : '',
         'status' => $o['status'],
         'status_label' => status_label($o['status'], $lang),
-        'wait_reason' => $o['status'] === 'waiting' ? (string) $o['wait_reason'] : '',
+        'wait_reason' => $o['status'] === 'waiting' ? wait_reason_in($o, $lang) : '',
         'customer' => mask_name($o['cname']),
         'phone' => mask_phone($o['cphone']),
         'updated_at' => fmt_date($o['updated_at'], true),

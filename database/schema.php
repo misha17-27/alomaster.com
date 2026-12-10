@@ -40,6 +40,7 @@ function schema(): array
         'orders' => ['id' => 'pk', 'code' => 'str!', 'customer_id' => 'int', 'device' => 'str', 'received_at' => 'date',
             'problem' => 'text', 'services_done' => 'text', 'parts_replaced' => 'text', 'total_cost' => 'dec',
             'delivered_at' => 'date', 'status' => 'short', 'wait_reason' => 'text', 'admin_note' => 'text'] + $stamps
+            + ['wait_reason_en' => 'text', 'wait_reason_ru' => 'text']   // the waiting reason in EN and RU; wait_reason holds AZ
             + ['deleted_at' => 'dt'],   // set = the order is in the trash (Admin -> Orders -> Trash)
         'order_logs' => ['id' => 'pk', 'order_id' => 'int', 'status' => 'short', 'note' => 'text', 'admin_id' => 'int', 'created_at' => 'dt'],
         'price_requests' => ['id' => 'pk', 'device' => 'str', 'problem' => 'text', 'name' => 'str', 'phone' => 'str', 'message' => 'text',

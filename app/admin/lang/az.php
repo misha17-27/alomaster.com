@@ -556,4 +556,6 @@ return [
     'Удалённые заказы. Их можно восстановить; навсегда удаляет только администратор.' => 'Silinmiş sifarişlər. Onları bərpa etmək olar; həmişəlik yalnız administrator silir.',
     'удалён :d' => 'silinib :d',
     'Подпись в подвале: текст и адрес ссылки (часть в <1>…</1> становится ссылкой)' => 'Aşağı hissədəki imza: mətn və linkin ünvanı (<1>…</1> içindəki hissə linkə çevrilir)',
+    'Пусто — клиент увидит текст на AZ' => 'Boşdursa, müştəri AZ mətnini görəcək',
+    'Клиент видит причину на языке сайта и писем. Если перевода нет, показывается текст на AZ.' => 'Müştəri səbəbi saytın və məktubların dilində görür. Tərcümə yoxdursa, AZ mətni göstərilir.',
 ];

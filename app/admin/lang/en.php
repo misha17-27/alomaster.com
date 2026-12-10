@@ -554,4 +554,6 @@ return [
     'Удалённые заказы. Их можно восстановить; навсегда удаляет только администратор.' => 'Deleted orders. You can restore them; only an administrator deletes them for good.',
     'удалён :d' => 'deleted :d',
     'Подпись в подвале: текст и адрес ссылки (часть в <1>…</1> становится ссылкой)' => 'Footer credit: the text and the link address (the part in <1>…</1> becomes the link)',
+    'Пусто — клиент увидит текст на AZ' => 'Empty: the customer sees the AZ text',
+    'Клиент видит причину на языке сайта и писем. Если перевода нет, показывается текст на AZ.' => 'The customer sees the reason in the language of the site and of the letters. Without a translation, the AZ text is shown.',
 ];
